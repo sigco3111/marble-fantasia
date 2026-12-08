@@ -292,7 +292,7 @@ function renderMenu() {
 function setQuality(k) { S.quality = k; store.set('mcr_q', k); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[k].pr)); renderer.shadowMap.enabled = QUALITY[k].shadow; setupComposer(); resize(true); if (themeGroup) buildVisuals(); renderMenu(); }
 function renderBet() {
   $('#seedTag').textContent = '시드 ' + S.seed;
-  $('#cards').innerHTML = sim.marbles.map((m, i) => `<div class="card ${S.chosen === i ? 'on' : ''}" data-i="${i}"><div class="dot" style="--c:${hue(i)}">${i + 1}</div>${m.name}<br><em>x${m.odds.toFixed(1)}</em></div>`).join('');
+  $('#cards').innerHTML = sim.marbles.map((m, i) => `<div class="card ${S.chosen === i ? 'on' : ''}" data-i="${i}"><div class="dot" style="--c:${hue(i)}">${i + 1}</div><span class="nm">${m.name}</span><em>x${m.odds.toFixed(1)}</em></div>`).join('');
   const sts = STAKES.filter((s) => s <= S.coins || s === -1 || s === 0);
   if (S.stake > S.coins) S.stake = 0;
   $('#stakes').innerHTML = STAKES.map((s) => { const v = s === -1 ? S.coins : s; const dis = s !== 0 && v > S.coins; return `<button class="chip ${S.stake === v && (s !== -1 || S.stake === S.coins) ? 'on' : ''}" data-s="${s}" ${dis ? 'disabled' : ''}>${s === 0 ? '응원만' : s === -1 ? '올인' : s}</button>`; }).join('');
