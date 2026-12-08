@@ -24,8 +24,21 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
   const S = track.samples;
   const fq = (i) => quatFromBasis(S[i].r, S[i].u, S[i].t);
 
-  const tc = RAPIER.ColliderDesc.trimesh(track.vertices, track.indices).setFriction(0.45).setRestitution(0.25);
-  world.createCollider(tc);
+  // Long tracks: split into ring chunks and only keep colliders near the marbles enabled (cost no longer grows with length).
+  const CHUNK = 120, chunked = track.n > 700, parts = [];
+  if (!chunked) {
+    const tc = RAPIER.ColliderDesc.trimesh(track.vertices, track.indices).setFriction(0.45).setRestitution(0.25);
+    world.createCollider(tc);
+  } else {
+    const Pn = track.P;
+    for (let a = 0; a < track.n - 1; a += CHUNK) {
+      const b = Math.min(track.n - 1, a + CHUNK + 1), rings = b - a + 1;
+      const v = track.vertices.slice(a * Pn * 3, (b + 1) * Pn * 3), ix = [];
+      for (let i = 0; i < rings - 1; i++) for (let j = 0; j < Pn - 1; j++) { const p = i * Pn + j, q = p + 1, r = p + Pn, t = r + 1; ix.push(p, r, q, q, r, t); }
+      const col = world.createCollider(RAPIER.ColliderDesc.trimesh(v, new Uint32Array(ix)).setFriction(0.45).setRestitution(0.25));
+      parts.push({ lo: a, hi: b, col, on: true });
+    }
+  }
 
   const MAX = RAPIER.CoefficientCombineRule.Max;
   for (const ob of track.obstacles) {
@@ -35,7 +48,7 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
         .setTranslation(ob.pos[0] + S[ob.i].u[0] * ob.height / 2, ob.pos[1] + S[ob.i].u[1] * ob.height / 2, ob.pos[2] + S[ob.i].u[2] * ob.height / 2)
         .setRotation(q).setFriction(0.2);
       if (ob.kind === 'bumper') cd.setRestitution(0.9).setRestitutionCombineRule(MAX); else cd.setRestitution(0.4);
-      world.createCollider(cd);
+      const oc = world.createCollider(cd); if (chunked) parts.push({ lo: ob.i, hi: ob.i, col: oc, on: true });
     }
   }
   const spinners = [];
@@ -45,6 +58,7 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
     const pos = { x: ob.pos[0] + u[0] * 0.9, y: ob.pos[1] + u[1] * 0.9, z: ob.pos[2] + u[2] * 0.9 };
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y, pos.z).setRotation(q));
     world.createCollider(RAPIER.ColliderDesc.cuboid(ob.len / 2, 0.45, 0.3).setFriction(0.2).setRestitution(0.5), body);
+    if (chunked) parts.push({ lo: ob.i, hi: ob.i, body, on: true, spin: true });
     spinners.push({ ob, body, base: q, angle: 0, q, pos });
   }
   // start gate + end wall
@@ -115,7 +129,19 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
       m.body.applyImpulse({ x: s.r[0] * a + s.u[0] * b, y: s.r[1] * a + s.u[1] * b, z: s.r[2] * a + s.u[2] * b }, true);
     }
   };
+  let winT = 1;
+  function updateWindow(force) {
+    if (!chunked) return;
+    let lo = 1e9, hi = -1; for (const m of marbles) { if (m.finishTime != null && marbles.some((x) => x.finishTime == null)) continue; lo = Math.min(lo, m.idx); hi = Math.max(hi, m.idx); }
+    if (hi < 0) return; lo -= 40; hi += 140;
+    for (const p of parts) {
+      const want = p.hi >= lo && p.lo <= hi; if (want === p.on && !force) continue; p.on = want;
+      if (p.spin) p.body.setEnabled(want); else p.col.setEnabled(want);
+    }
+  }
+  updateWindow(true);
   sim.step = (dt) => {
+    winT += dt; if (winT > 0.25) { winT = 0; updateWindow(false); }
     sim.acc += Math.min(dt, 0.1);
     while (sim.acc >= 1 / 120) {
       sim.acc -= 1 / 120;
