@@ -471,8 +471,14 @@ function followMarble(m, dt, dist, height, ahead) {
   camLook.lerp(look, camInit ? 1 - Math.exp(-dt * 7) : 1);
   camInit = true;
 }
+let orbitA = 0;
 function updateCamera(dt) {
-  if (S.phase === 'menu' || S.phase === 'bet' || S.phase === 'result') {
+  if (S.phase === 'result' && sim && sim.done) {
+    // victory orbit around the winner (confetti is spawned at the finish line)
+    const w = sim.ranking()[0], t = w.body.translation(); orbitA = (orbitA || 0) + dt * 0.45;
+    tmp2.set(t.x + Math.cos(orbitA) * 9, t.y + 4.5, t.z + Math.sin(orbitA) * 9); tmp.set(t.x, t.y + 2.2, t.z);
+    camPos.lerp(tmp2, 1 - Math.exp(-dt * 2.5)); camLook.lerp(tmp, 1 - Math.exp(-dt * 4)); camInit = false; flyInit = true;
+  } else if (S.phase === 'menu' || S.phase === 'bet' || S.phase === 'result') {
     // slow, smoothed fly-over behind overlays (fast/unsmoothed motion looked like screen shake on phones)
     if (!fadeWrap) { flyT += dt * 3.5; const lim = track.n - 30; if (flyT > lim) { fadeWrap = true; canvas.style.transition = 'opacity .35s'; canvas.style.opacity = '0'; setTimeout(() => { flyT = 0; flyInit = false; canvas.style.opacity = '1'; fadeWrap = false; }, 420); } }
     const a = sampleAt(flyT), b = sampleAt(flyT + 14), up = 7;
