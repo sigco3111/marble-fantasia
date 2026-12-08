@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 780, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+p.on('pageerror', (e) => console.log('pageerror:', e.message));
+await p.goto('http://localhost:4173/?seed=ABC123&theme=forest&n=12', { waitUntil: 'load' });
+await sleep(8000);
+await p.click('.card[data-i="1"]'); await p.click('#startBtn'); await sleep(9000);
+for (let i = 0; i < 5; i++) await p.click('[data-zoom="1"]');
+await sleep(3000); await p.screenshot({ path: '/tmp/shots/z-in.png' });
+for (let i = 0; i < 12; i++) await p.click('[data-zoom="-1"]');
+await sleep(3000); await p.screenshot({ path: '/tmp/shots/z-out.png' });
+await b.close();
