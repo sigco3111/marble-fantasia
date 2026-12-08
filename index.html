@@ -69,6 +69,7 @@
       <div class="rtitle" id="rTitle">결과</div>
       <div class="rbet" id="rBet"></div>
       <div class="board" id="board"></div>
+      <div class="row2"><button class="btn" data-act="analysis">결과 분석 그래프</button></div>
       <div class="row2">
         <button class="btn" data-act="again">같은 트랙</button>
         <button class="btn go" data-act="newTrack">새 트랙</button>
@@ -77,6 +78,15 @@
         <button class="btn" data-act="theme"><i class="ic i-menuGrid"></i>테마</button>
         <button class="btn" data-act="share"><i class="ic i-share2"></i>공유</button>
       </div>
+    </div>
+  </section>
+  <section id="analysis" class="screen hidden">
+    <div class="panel resultPanel anPanel">
+      <div class="rtitle">레이스 분석</div>
+      <div class="chips" id="anTabs"><button class="chip on" data-t="rank">순위 추이</button><button class="chip" data-t="speed">구간 속도</button><button class="chip" data-t="odds">배당·손익</button></div>
+      <canvas id="anCv"></canvas>
+      <div class="rbet" id="anNote"></div>
+      <div class="row2"><button class="btn go" data-close="1">닫기</button></div>
     </div>
   </section>
   <div id="toast"></div>
