@@ -102,3 +102,10 @@ input::placeholder{color:#8a7350;letter-spacing:1px;font-size:14px}
 #anTabs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:4px 0}
 
 .rk .od{margin-left:auto;padding-left:8px;opacity:.8;font-size:.85em}
+
+#menu{overflow-y:auto;justify-content:flex-start;gap:10px}
+#menu .big{flex:none}
+.lenRow .unit{font-weight:800;font-size:18px;color:var(--gold);text-shadow:var(--shadow)}
+.lenRow input{flex:0 0 38%;letter-spacing:1px}
+.seedtag.lenNote{font-size:12px;letter-spacing:0;line-height:1.25;height:auto;min-height:46px;padding:0 2px;text-align:center}
+#lenChips{margin-top:4px}

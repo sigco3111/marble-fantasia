@@ -5,6 +5,12 @@ import { hashSeed, mulberry32 } from './rng.js';
 export const TRACK_W = 4.5;   // half width of the half-pipe
 export const TRACK_H = 2.6;   // wall height at the edge
 const PROFILE_N = 17;
+export const ZONE_WEIGHTS = {
+  castle: [['boost', 2], ['mud', 2], ['gate', 1], ['turntable', 1], ['jump', 1], ['magnet', 1], ['wind', 1], ['teleport', 1]],
+  forest: [['mud', 3], ['wind', 2], ['jump', 2], ['boost', 1], ['magnet', 1], ['oil', 1], ['gate', 1], ['teleport', 1]],
+  crystal: [['ice', 3], ['magnet', 2], ['teleport', 2], ['boost', 1], ['jump', 1], ['turntable', 1], ['wind', 1]],
+  dragon: [['boost', 2], ['oil', 3], ['wind', 2], ['jump', 1], ['turntable', 1], ['magnet', 1], ['gate', 1], ['mud', 1]],
+};
 
 export function profileY(x) {
   return TRACK_H * Math.pow(Math.min(1, Math.abs(x) / TRACK_W), 2.4);
@@ -13,7 +19,7 @@ export function profileY(x) {
 const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-function build(seed, attempt, len) {
+function build(seed, attempt, len, theme) {
   const rng = mulberry32(hashSeed(seed + '#' + attempt));
   const segs = [{ type: 'start', len: 24, k: 0, s: 0.07 }];
   let total = 24, last = 'start', dir = rng() < 0.5 ? 1 : -1;
@@ -115,24 +121,49 @@ function build(seed, attempt, len) {
       let sg = rng() < 0.5 ? 1 : -1;
       for (let c = 0; c < cnt; c++, sg = -sg) {
         const idx = i + c * 5, l = sg * (0.9 + rng() * 1.5);
-        obstacles.push({ kind: 'bumper', i: idx, lat: l, pos: place(idx, l), radius: 0.6, height: 1.8 });
+        obstacles.push({ kind: 'bumper', i: idx, lat: l, pos: place(idx, l), radius: 0.5, height: 1.4 });
       }
     } else if (r < 0.64) {
-      obstacles.push({ kind: 'spinner', i, lat: 0, pos: place(i, 0), len: 6.2, speed: (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 0.9) });
+      obstacles.push({ kind: 'spinner', i, lat: 0, pos: place(i, 0), len: 4.4, speed: (rng() < 0.5 ? -1 : 1) * (1.4 + rng() * 0.9) });
     } else if (r < 0.84) {
       const mid = rng() < 0.5, pl = mid ? 3.3 : 3.1, pr = mid ? 0.5 : 0.6;
-      for (const l of [-pl, pl]) obstacles.push({ kind: 'post', i, lat: l, pos: place(i, l), radius: pr, height: 2.0 });
-      if (mid) obstacles.push({ kind: 'post', i: i + 5, lat: 0, pos: place(i + 5, 0), radius: 0.5, height: 2.0 });
+      for (const l of [-pl, pl]) obstacles.push({ kind: 'post', i, lat: l, pos: place(i, l), radius: pr, height: 1.5 });
+      if (mid) obstacles.push({ kind: 'post', i: i + 5, lat: 0, pos: place(i + 5, 0), radius: 0.45, height: 1.5 });
     } else {
-      for (const l of [-2.0, 2.0]) { const idx = i + (l < 0 ? 0 : 4); obstacles.push({ kind: 'bumper', i: idx, lat: l, pos: place(idx, l), radius: 0.6, height: 1.8 }); }
+      for (const l of [-2.0, 2.0]) { const idx = i + (l < 0 ? 0 : 4); obstacles.push({ kind: 'bumper', i: idx, lat: l, pos: place(idx, l), radius: 0.5, height: 1.4 }); }
     }
+  }
+  // special zones (own rng so the classic obstacle layout above is unchanged). Pure data; sim applies the forces, main draws the decals.
+  const zones = [];
+  const zr = mulberry32(hashSeed(seed + '#zones' + attempt + '|' + (theme || 'castle')));
+  const W = ZONE_WEIGHTS[theme] || ZONE_WEIGHTS.castle, WS = W.reduce((a, b) => a + b[1], 0);
+  const pick = (r) => { let x = r * WS; for (const [k, w] of W) { x -= w; if (x <= 0) return k; } return W[0][0]; };
+  const sgn = () => (zr() < 0.5 ? -1 : 1);
+  const LEN = { boost: 8, mud: 10, oil: 10, ice: 13, jump: 4, wind: 15, magnet: 11, turntable: 9, teleport: 20, gate: 2 };
+  for (let i = 52 + Math.floor(zr() * 8); i < n - 64;) {
+    const kind = pick(zr()), L = LEN[kind];
+    if (i + L > n - 60 || obstacles.some((o) => o.i >= i - 3 && o.i <= i + L + 3)) { i += 3; continue; }
+    if (kind === 'gate') { for (const l of [-1.5, 1.5]) obstacles.push({ kind: 'post', i, lat: l, pos: place(i, l), radius: 0.5, height: 1.5 }); zones.push({ kind: 'gate', i0: i, i1: i, end: i + 2, lat: 0, w: 0 }); i += 14 + Math.floor(zr() * 10); continue; }
+    const z = { kind, i0: i, lat: (zr() - 0.5) * 2.4, dir: sgn() };
+    if (kind === 'boost') { z.i1 = i + 7; z.w = 1.9; }
+    else if (kind === 'mud') { z.i1 = i + 9; z.w = 2.6; }
+    else if (kind === 'oil') { z.i1 = i + 9; z.w = 2.4; }
+    else if (kind === 'ice') { z.i1 = i + 12; z.w = TRACK_W; z.lat = 0; }
+    else if (kind === 'jump') { z.i1 = i + 3; z.w = 2.2; }
+    else if (kind === 'wind') { z.i1 = i + 14; z.w = TRACK_W; z.lat = 0; }
+    else if (kind === 'magnet') { z.i1 = i + 10; z.w = TRACK_W; z.pi = i + 5; z.lat = (zr() - 0.5) * 2.2; z.pos = place(z.pi, z.lat); }
+    else if (kind === 'turntable') { z.i1 = i + 8; z.w = TRACK_W; z.pi = i + 4; z.pos = place(z.pi, z.lat); z.r = 3.2; }
+    else { z.i1 = i + 1; z.w = TRACK_W; z.lat = 0; z.to = i + 18; }
+    z.end = kind === 'teleport' ? z.to + 2 : z.i1;
+    zones.push(z);
+    i = z.end + 6 + Math.floor(zr() * 10);
   }
   let minY = Infinity;
   for (const s of samples) minY = Math.min(minY, s.p[1]);
-  return { seed, attempt, samples, n, P, vertices, indices, lat, obstacles, gateIdx: 18, finishIdx: n - 14, minY, segs };
+  return { seed, attempt, samples, n, P, vertices, indices, lat, obstacles, zones, gateIdx: 18, finishIdx: n - 14, minY, segs };
 }
 
-export function generateTrack(seed, len = 0) {
-  for (let a = 0; a < 200; a++) { const t = build(seed, a, len); if (t) return t; }
+export function generateTrack(seed, len = 0, theme = 'castle') {
+  for (let a = 0; a < 200; a++) { const t = build(seed, a, len, theme); if (t) return t; }
   throw new Error('track generation failed for seed ' + seed);
 }

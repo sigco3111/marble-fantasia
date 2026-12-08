@@ -12,6 +12,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { VOX_CFG } from './voxdiorama.js';
 import { generateTrack, TRACK_W } from './track.js';
+import { buildZoneViews } from './zonevis.js';
 import { createSim, MARBLE_R } from './sim.js';
 import { THEMES, THEME_ORDER, gradientTex } from './themes.js';
 import { loadAssets } from './assets.js';
@@ -31,6 +32,7 @@ const STAKES = [0, 50, 100, 250, -1];
 const params = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const MAXLEN = 20000, MINLEN = 300;
+let zoneSpins = [];
 const S = {
   phase: 'menu', // menu | bet | countdown | race | result
   seed: normalizeSeed(params.get('seed')) || '',
@@ -163,7 +165,7 @@ function dispose(obj) {
 function buildWorld() {
   if (sim) { sim.world.free(); }
   if (marbleGroup) { scene.remove(marbleGroup); dispose(marbleGroup); }
-  track = generateTrack(S.seed, S.len >= MINLEN ? S.len : 0);
+  track = generateTrack(S.seed, S.len >= MINLEN ? S.len : 0, S.theme);
   sim = createSim(RAPIER, track, { count: S.count, seed: S.seed });
   marbleGroup = new THREE.Group(); marbleMeshes = [];
   sim.marbles.forEach((m, i) => {
@@ -242,6 +244,7 @@ function buildVisuals() {
     }
     themeGroup.add(g);
   });
+  { const zv = buildZoneViews(track, th.id); zoneSpins = zv.spins; themeGroup.add(zv.group); }
   // start gate + finish gantry
   const gs = track.samples[track.gateIdx], gq = frameQuat(track.gateIdx);
   gateGroup = new THREE.Group(); gateGroup.position.set(gs.p[0] + gs.u[0] * 0.2, gs.p[1] + gs.u[1] * 0.2, gs.p[2] + gs.u[2] * 0.2); gateGroup.quaternion.copy(gq);
@@ -275,7 +278,9 @@ function chips(el, items, cur, fn) {
   el.onclick = (e) => { const b = e.target.closest('.chip'); if (b) fn(b.dataset.k); };
 }
 function estTime(L) { const s = Math.round((L || 315) / 6.6); return s < 90 ? `약 ${s}초` : `약 ${Math.round(s / 60)}분`; }
-function renderLen() { const e = $('#lenNote'); if (e) e.textContent = (S.len >= MINLEN ? `${S.len}m` : '기본 약 270~360m') + ' · 예상 ' + estTime(S.len >= MINLEN ? S.len : 315); }
+function renderLen() { const lc = $('#lenChips'); if (lc && !lc.dataset.b) { lc.dataset.b = 1; chips(lc, [{ key: 0, label: '기본' }, { key: 1000, label: '1000m' }, { key: 3000, label: '3000m' }, { key: 10000, label: '10000m' }], S.len >= MINLEN ? S.len : 0, (k) => { S.len = k; $('#lenIn').value = k || ''; renderLen(); }); }
+  if (lc) [...lc.children].forEach((b, i) => b.classList.toggle('on', [0, 1000, 3000, 10000][i] === (S.len >= MINLEN ? S.len : 0)));
+  const e = $('#lenNote'); if (e) e.textContent = (S.len >= MINLEN ? `${S.len}m` : '기본 약 270~360m') + ' · 예상 ' + estTime(S.len >= MINLEN ? S.len : 315); }
 $('#lenIn').oninput = (e) => { const v = Math.round(+e.target.value); S.len = v >= MINLEN ? Math.min(MAXLEN, v) : 0; renderLen(); };
 $('#lenIn').onchange = (e) => { const v = Math.round(+e.target.value); if (v && v < MINLEN) { e.target.value = MINLEN; S.len = MINLEN; toast(`최소 ${MINLEN}m`); } if (v > MAXLEN) { e.target.value = MAXLEN; S.len = MAXLEN; toast(`최대 ${MAXLEN}m`); } renderLen(); };
 function renderMenu() {
@@ -325,7 +330,7 @@ const acts = {
     buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; flyInit = false; beep(600, 0.08, 'triangle');
   },
   toMenu() { S.phase = 'menu'; show('menu'); renderMenu(); },
-  theme() { const k = THEME_ORDER[(THEME_ORDER.indexOf(S.theme) + 1) % THEME_ORDER.length]; S.theme = k; store.set('mcr_theme', k); buildVisuals(); setUrl(); toast(THEMES[k].name); },
+  theme() { const k = THEME_ORDER[(THEME_ORDER.indexOf(S.theme) + 1) % THEME_ORDER.length]; S.theme = k; store.set('mcr_theme', k); buildWorld(); setUrl(); toast(THEMES[k].name); },
   share,
   start() { if (S.chosen < 0) return; beginCountdown(); },
   cheer() { doCheer(); },
@@ -343,7 +348,7 @@ function beginCountdown() {
   const m = sim.marbles[S.chosen];
   bet = { id: S.chosen, stake: S.stake, odds: m.odds };
   if (bet.stake > 0) { S.coins -= bet.stake; saveCoins(); }
-  S.phase = 'countdown'; countT = 3.2; lastCount = 4; S.energy = 100; S.cheers = 3; S.shakeT = 0; $('.cheerTxt').textContent = '응원 3/3'; S.cam = 'mine';
+  S.phase = 'countdown'; countT = 3.2; lastCount = 4; S.energy = 100; S.cheers = 3; S.shakeT = 0; $('.cheerTxt').textContent = '응원 3/3'; $('#cheer').classList.remove('off'); $('#cheerBar').style.transform = 'scaleX(1)'; S.cam = 'mine';
   show('hud'); markCam(); buildRankDom(); $('#count').classList.remove('hidden');
 }
 function startRace() { recInit(); lastLead = -1; lastFinal = false; leadT = 0; sim.openGate(); gateOpenT = 0; S.phase = 'race'; beep(990, 0.35, 'square', 0.08); $('#count').textContent = 'GO!'; setTimeout(() => $('#count').classList.add('hidden'), 700); }
@@ -353,7 +358,7 @@ function doCheer() {
   S.cheers--; $('.cheerTxt').textContent = '응원 ' + S.cheers + '/3'; $('#cheer').classList.toggle('off', S.cheers <= 0);
   $('#cheerBar').style.transform = `scaleX(${S.cheers / 3})`;
   beep(392, 0.08, 'triangle', 0.07); setTimeout(() => beep(523, 0.08, 'triangle', 0.07), 70); setTimeout(() => beep(784, 0.16, 'triangle', 0.07), 140);
-  S.shakeT = 0.3; sim.shake(0.07); // equal weak tremor for every marble + a short, small camera tremor
+  S.shakeT = 0.3; sim.shake(0.18); // equal weak tremor for every marble + a short, small camera tremor
   beep(880 + Math.random() * 200, 0.08, 'triangle', 0.07);
   const btn = $('#cheer').getBoundingClientRect();
   for (let i = 0; i < 3; i++) {
@@ -426,7 +431,8 @@ function drawAnalysis(tab) {
 let anTab = 'rank';
 function openAnalysis() { $('#analysis').classList.remove('hidden'); { const me = bet ? bet.id : -1, r = sim.ranking(), mm = sim.marbles[me]; $('#anNote').textContent = anTab === 'odds' && mm ? `내 구슬 ${mm.name}: ${r.indexOf(mm) + 1}위, 배당 x${mm.odds.toFixed(1)}` + (bet.stake > 0 ? (r[0].id === me ? `, 손익 +${Math.round(bet.stake * mm.odds) - bet.stake}G` : `, 손익 -${bet.stake}G`) : '') : anTab === 'rank' ? '굵은 선이 내 구슬 (위로 갈수록 앞서요)' : anTab === 'speed' ? '굵은 선이 내 구슬, 구간별 평균 속도' : ''; }
   $('#anTabs').querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === anTab)); requestAnimationFrame(() => drawAnalysis(anTab)); }
-$('#anTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { anTab = b.dataset.t; openAnalysis(); } else if (e.target.closest('[data-close]')) $('#analysis').classList.add('hidden'); };
+$('#anTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { anTab = b.dataset.t; openAnalysis(); } };
+$('#analysis').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target.id === 'analysis') $('#analysis').classList.add('hidden'); });
 function showResult() {
   S.phase = 'result';
   const r = sim.ranking(), win = r[0], me = bet.id;
@@ -511,7 +517,7 @@ function updateCamera(dt) {
   const baseFov = innerWidth / innerHeight < 0.8 ? 74 : 60, tf = baseFov + Math.min(14, spd * 0.55);
   camera.fov += (tf - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix();
   camera.position.copy(camPos); camera.lookAt(camLook);
-  if (S.shakeT > 0) { S.shakeT = Math.max(0, S.shakeT - dt); const a = 0.05 * (S.shakeT / 0.3), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.7) * a; camera.position.y += Math.sin(t * 2.3) * a; camera.position.z += Math.cos(t * 1.3) * a; }
+  if (S.shakeT > 0) { S.shakeT = Math.max(0, S.shakeT - dt); const a = 0.13 * (S.shakeT / 0.3), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.7) * a; camera.position.y += Math.sin(t * 2.3) * a; camera.position.z += Math.cos(t * 1.3) * a; }
   if (window.__dbgCam) { camera.position.set(...window.__dbgCam.p); camera.lookAt(...window.__dbgCam.l); }
   if (sun.castShadow) { sun.position.set(camLook.x + 30, camLook.y + 60, camLook.z + 20); sun.target.position.copy(camLook); }
 }
@@ -606,6 +612,7 @@ function frame(now) {
   if (gateOpenT >= 0 && gateGroup) { gateOpenT += dt; const u = track.samples[track.gateIdx].u; const h = Math.min(1, gateOpenT * 3) * 4; gateGroup.position.set(track.samples[track.gateIdx].p[0] + u[0] * (0.2 + h), track.samples[track.gateIdx].p[1] + u[1] * (0.2 + h), track.samples[track.gateIdx].p[2] + u[2] * (0.2 + h)); }
   // sync meshes
   sim.marbles.forEach((m, i) => { const t = m.body.translation(), q = m.body.rotation(); marbleMeshes[i].position.set(t.x, t.y, t.z); marbleMeshes[i].quaternion.set(q.x, q.y, q.z, q.w); });
+  for (const zs of zoneSpins) zs.t.rotation = (performance.now() * 0.0012 * zs.dir) % 6.2832;
   sim.spinners.forEach((sp, i) => { const v = spinnerViews[i]; if (v) v.bar.rotation.y = sp.angle; });
   updateCamera(dt);
   updateFx(dt, S.phase === 'race');

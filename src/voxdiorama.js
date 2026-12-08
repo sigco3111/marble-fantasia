@@ -92,6 +92,8 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
   sea.rotation.x = -Math.PI / 2; sea.position.set(cx, waterY + 0.5, cz); sea.receiveShadow = true; g.add(sea);
   // voxel clouds: clusters of white cubes
   const cl = []; for (let i = 0; i < 36; i++) { const a = rng() * 6.28, r = 60 + rng() * 520, bx = cx + Math.cos(a) * r, bz = cz + Math.sin(a) * r, by = track.minY + 10 + rng() * 150, k = 3 + Math.floor(rng() * 5); for (let j = 0; j < k; j++) cl.push([bx + (j - k / 2) * 11 + rng() * 6, by + rng() * 6, bz + (rng() - 0.5) * 16, 9 + rng() * 9]); }
+  // keep every cloud block well clear of the track so nothing floats across it
+  for (let q = cl.length - 1; q >= 0; q--) { const c = cl[q], clr = 26 + c[3] * 1.4; let hit = false; for (let i = 0; i < track.n; i += 2) { const p = track.samples[i].p; if ((p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2 < clr * clr) { hit = true; break; } } if (hit) cl.splice(q, 1); }
   const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.55, 1), new THREE.MeshBasicMaterial({ color: C0.cloud, transparent: true, opacity: 0.95 }), cl.length);
   cl.forEach((c, i) => { d.position.set(c[0], c[1], c[2]); d.scale.set(c[3] * 1.4, c[3], c[3]); d.updateMatrix(); clouds.setMatrixAt(i, d.matrix); });
   g.add(clouds);

@@ -87,13 +87,39 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
     const pz = s.p[2] + s.r[2] * latv + s.u[2] * y + s.t[2] * (idx - i0);
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(px, py, pz).setCcdEnabled(true).setLinearDamping(0.04 - 0.02 * rating).setAngularDamping(0.05));
     world.createCollider(RAPIER.ColliderDesc.ball(MARBLE_R).setDensity(1).setRestitution(0.3 + 0.08 * rating).setFriction(0.5), body);
-    marbles.push({ id: m, name: NAMES[order[m]], nameIdx: order[m], rating, body, idx: i0, progress: i0, finishTime: null, stuckT: 0, rescues: 0, falls: 0 });
+    marbles.push({ id: m, name: NAMES[order[m]], nameIdx: order[m], rating, body, idx: i0, progress: i0, finishTime: null, stuckT: 0, rescues: 0, falls: 0, zi: i0, cd: 0 });
   }
   // odds from the ratings (softmax); payout is a virtual-coin multiplier
   const w = marbles.map((m) => Math.exp(0.9 * m.rating));
   const sw = w.reduce((a, b) => a + b, 0);
   marbles.forEach((m, i) => { m.p = w[i] / sw; m.odds = Math.max(1.4, Math.round((0.92 / m.p) * 10) / 10); });
 
+  // special zones: forces are applied inside the fixed 1/120 substep from the marble's own position, so results do not depend on frame rate
+  const zonesAt = new Map();
+  for (const z of track.zones || []) for (let i = z.i0; i <= z.i1; i++) { if (!zonesAt.has(i)) zonesAt.set(i, []); zonesAt.get(i).push(z); }
+  const MASS = 0.5236, H = 1 / 120;
+  function zoneStep(m) {
+    const b = m.body, t = b.translation();
+    let bi = m.zi, bd = Infinity;
+    for (let i = Math.max(0, m.zi - 2); i <= Math.min(track.n - 1, m.zi + 6); i++) { const p = S[i].p, d = (p[0] - t.x) ** 2 + (p[1] - t.y) ** 2 + (p[2] - t.z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    m.zi = bi; if (m.cd > 0) m.cd -= H;
+    const zs = zonesAt.get(bi); if (!zs || bd > 36) return;
+    const s = S[bi], lat = (t.x - s.p[0]) * s.r[0] + (t.y - s.p[1]) * s.r[1] + (t.z - s.p[2]) * s.r[2];
+    const v = b.linvel(), sp = v.x * s.t[0] + v.y * s.t[1] + v.z * s.t[2];
+    const imp = (d, a) => b.applyImpulse({ x: d[0] * a * MASS * H, y: d[1] * a * MASS * H, z: d[2] * a * MASS * H }, true);
+    for (const z of zs) {
+      const k = z.kind;
+      if (k === 'boost') { if (Math.abs(lat - z.lat) < z.w && sp < 26) imp(s.t, 16); }
+      else if (k === 'mud') { if (Math.abs(lat - z.lat) < z.w) { const f = 1 - 1.4 * H; b.setLinvel({ x: v.x * f, y: v.y * f, z: v.z * f }, true); } }
+      else if (k === 'oil') { if (Math.abs(lat - z.lat) < z.w && sp < 24) { imp(s.t, 7); const w = b.angvel(); b.setAngvel({ x: w.x * 0.9, y: w.y * 0.9, z: w.z * 0.9 }, true); } }
+      else if (k === 'ice') { if (sp < 24) imp(s.t, 4); const w = b.angvel(); b.setAngvel({ x: w.x * 0.92, y: w.y * 0.92, z: w.z * 0.92 }, true); }
+      else if (k === 'jump') { if (Math.abs(lat - z.lat) < z.w && m.cd <= 0) { m.cd = 1.2; b.applyImpulse({ x: (s.u[0] * 9 + s.t[0] * 1.5) * MASS, y: (s.u[1] * 9 + s.t[1] * 1.5) * MASS, z: (s.u[2] * 9 + s.t[2] * 1.5) * MASS }, true); } }
+      else if (k === 'wind') imp(s.r, 9 * z.dir);
+      else if (k === 'magnet') { const dx = z.pos[0] - t.x, dy = z.pos[1] - t.y, dz = z.pos[2] - t.z, d = Math.hypot(dx, dy, dz); if (d < 5 && d > 0.3) imp([dx / d, dy / d, dz / d], 11 * z.dir * (1 - d / 5)); }
+      else if (k === 'turntable') { const dx = t.x - z.pos[0], dy = t.y - z.pos[1], dz = t.z - z.pos[2], d = Math.hypot(dx, dy, dz); if (d < z.r) { const c = [s.u[1] * dz - s.u[2] * dy, s.u[2] * dx - s.u[0] * dz, s.u[0] * dy - s.u[1] * dx]; const l = Math.hypot(c[0], c[1], c[2]) || 1; imp([c[0] / l, c[1] / l, c[2] / l], 11 * z.dir); } }
+      else if (k === 'teleport') { if (m.cd <= 0 && bi <= z.i0 + 1) { m.cd = 2; const e = S[z.to], pl = Math.max(-3.2, Math.min(3.2, lat)), y = profileY(pl) + 0.9, spd = Math.max(8, sp * 0.95); b.setTranslation({ x: e.p[0] + e.r[0] * pl + e.u[0] * y, y: e.p[1] + e.r[1] * pl + e.u[1] * y, z: e.p[2] + e.r[2] * pl + e.u[2] * y }, true); b.setLinvel({ x: e.t[0] * spd, y: e.t[1] * spd, z: e.t[2] * spd }, true); m.zi = z.to; return; }}
+    }
+  }
   const sim = { world, marbles, spinners, track, time: 0, started: false, firstFinish: null, done: false, finishOrder: [], acc: 0, rescues: 0, falls: 0 };
 
   function updateProgress(m) {
@@ -122,7 +148,7 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
     m.body.applyImpulse({ x: s.t[0] * 0.55 * power + s.u[0] * 0.15, y: s.t[1] * 0.55 * power + s.u[1] * 0.15, z: s.t[2] * 0.55 * power + s.u[2] * 0.15 }, true);
   };
   // equal tremor for every marble still racing: small random sideways/up impulse (weak: never throws a marble off the track)
-  sim.shake = (power = 0.07) => {
+  sim.shake = (power = 0.18) => {
     for (const m of marbles) {
       if (m.finishTime != null) continue; const s = S[m.idx];
       const a = (Math.random() - 0.5) * 2 * power, b = (0.4 + Math.random() * 0.6) * power * 0.6;
@@ -151,6 +177,7 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
         sp.q = qmul(sp.base, { x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) });
         sp.body.setNextKinematicRotation(sp.q);
       }
+      if (sim.started) for (const m of marbles) if (m.finishTime == null) zoneStep(m);
       world.step();
       if (sim.started) sim.time += 1 / 120;
     }
