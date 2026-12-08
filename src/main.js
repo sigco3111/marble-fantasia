@@ -291,7 +291,7 @@ function renderMenu() {
 }
 function setQuality(k) { S.quality = k; store.set('mcr_q', k); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[k].pr)); renderer.shadowMap.enabled = QUALITY[k].shadow; setupComposer(); resize(true); if (themeGroup) buildVisuals(); renderMenu(); }
 function renderBet() {
-  $('#seedTag').textContent = '시드 ' + S.seed;
+  $('#seedTag').innerHTML = `시드 ${S.seed} · ${S.len >= MINLEN ? S.len + 'm' : '기본 길이'}<small>눌러서 시드·길이 바꾸기</small>`;
   $('#cards').innerHTML = sim.marbles.map((m, i) => `<div class="card ${S.chosen === i ? 'on' : ''}" data-i="${i}"><div class="dot" style="--c:${hue(i)}">${i + 1}</div><span class="nm">${m.name}</span><em>x${m.odds.toFixed(1)}</em></div>`).join('');
   const sts = STAKES.filter((s) => s <= S.coins || s === -1 || s === 0);
   if (S.stake > S.coins) S.stake = 0;
@@ -311,7 +311,7 @@ $('#stakes').onclick = (e) => {
 };
 $('#camRow').onclick = (e) => { const b = e.target.closest('[data-cam]'); if (b) { S.cam = b.dataset.cam; markCam(); } };
 function markCam() { document.querySelectorAll('#camRow .ibtn').forEach((b) => b.classList.toggle('on', b.dataset.cam === S.cam)); }
-function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? "&len=" + S.len : ""}`; }
+function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? "&len=" + S.len : ""}&go=1`; }
 async function share() {
   const url = shareUrl(), text = `마블 시티 러시 시드 ${S.seed}`;
   try { if (navigator.share) { await navigator.share({ title: '마블 시티 러시', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -640,7 +640,7 @@ function frame(now) {
   $('#snd i').className = 'ic ' + (S.muted ? 'i-audioOff' : 'i-audioOn');
   renderMenu();
   $('#loading').remove();
-  if (params.get('seed')) { acts.toBet(); } else { show('menu'); }
+  if (params.get('seed') && params.get('go')) { acts.toBet(); } else { show('menu'); }
   requestAnimationFrame(frame);
   window.__game = { camera, S, get sim() { return sim; }, get track() { return track; }, acts, startRace, ff(n) { for (let i = 0; i < n && !sim.done; i++) { sim.step(1 / 60); recStep(1 / 60); } }, openAnalysis, setTab(t) { anTab = t; } };
 })();

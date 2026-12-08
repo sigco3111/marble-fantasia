@@ -123,3 +123,7 @@ input::placeholder{color:#8a7350;letter-spacing:1px;font-size:14px}
 .stakeRow .chip{font-size:12px}
 .sheet .btn.big{min-height:44px;font-size:17px}
 @media (max-height:640px){.cards{max-height:18dvh}}
+
+.seedBtn{cursor:pointer;flex-direction:column;gap:0;line-height:1.15;font-size:13px;letter-spacing:1px}
+.seedBtn small{font-size:10px;letter-spacing:0;color:#e6d29a;opacity:.9}
+.ver{text-align:center;font-size:10px;color:#d8c08a;text-shadow:0 1px 3px #000;margin-top:6px}
