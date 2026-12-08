@@ -305,6 +305,7 @@ async function share() {
 function setUrl() { try { history.replaceState(null, '', `?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}`); } catch {} }
 
 const acts = {
+  analysis() { openAnalysis(); },
   snd() { toggleSound(); },
   dice() { $('#seed').value = randomSeed(); beep(700, 0.06, 'triangle'); },
   toBet() {
@@ -335,7 +336,7 @@ function beginCountdown() {
   S.phase = 'countdown'; countT = 3.2; lastCount = 4; S.energy = 100; S.cheers = 3; S.shakeT = 0; $('.cheerTxt').textContent = '응원 3/3'; S.cam = 'mine';
   show('hud'); markCam(); buildRankDom(); $('#count').classList.remove('hidden');
 }
-function startRace() { sim.openGate(); gateOpenT = 0; S.phase = 'race'; beep(990, 0.35, 'square', 0.08); $('#count').textContent = 'GO!'; setTimeout(() => $('#count').classList.add('hidden'), 700); }
+function startRace() { recInit(); sim.openGate(); gateOpenT = 0; S.phase = 'race'; beep(990, 0.35, 'square', 0.08); $('#count').textContent = 'GO!'; setTimeout(() => $('#count').classList.add('hidden'), 700); }
 function doCheer() {
   if (S.phase !== 'race' || bet == null) return;
   if (S.cheers <= 0) { toast('응원 횟수를 모두 사용했어요'); return; }
@@ -363,6 +364,45 @@ function updateRankDom() {
   $('#rank').innerHTML = shown.map(({ m, k }) => `<div class="rk ${m.id === me ? 'me' : ''}"><span class="n">${k + 1}</span><span class="d" style="--c:${hue(m.id)}"></span>${m.name}</div>`).join('');
   sim.marbles.forEach((m, i) => { const d = document.getElementById('pd' + i); if (d) d.style.left = Math.min(100, Math.max(0, (m.progress / track.finishIdx) * 100)) + '%'; });
 }
+// ---------- race recorder + analysis graph ----------
+const SEC = 10; let rec = null;
+function recInit() { rec = { t: 0, ranks: [], times: [], secT: sim.marbles.map(() => new Array(SEC + 1).fill(null)) }; }
+function recStep(dt) {
+  if (!rec) return; rec.t += dt;
+  const fi = track.finishIdx;
+  sim.marbles.forEach((mm, i) => { const s = Math.min(SEC, Math.floor(mm.progress / fi * SEC)); for (let k = 1; k <= s; k++) if (rec.secT[i][k] == null) rec.secT[i][k] = sim.time; });
+  if (rec.t > 1.0) { rec.t = 0; const r = sim.ranking(); const row = new Array(sim.marbles.length); r.forEach((mm, k) => { row[mm.id] = k + 1; }); rec.ranks.push(row); rec.times.push(sim.time); }
+}
+function drawAnalysis(tab) {
+  const cv = $('#anCv'), dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const me = bet ? bet.id : -1, n = sim.marbles.length, px = 38, py = 14, pw = W - px - 10, ph = H - py - 24;
+  g.font = '11px system-ui,sans-serif'; g.fillStyle = '#5a4630'; g.strokeStyle = 'rgba(90,70,48,.25)'; g.lineWidth = 1;
+  const line = (arr, col, w) => { g.beginPath(); arr.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
+  if (tab === 'rank') {
+    g.lineJoin = 'round'; const T = rec.ranks.length; if (T < 2) { g.fillText('기록이 부족해요', px, py + 20); return; }
+    for (let r = 1; r <= n; r += n > 12 ? 4 : 2) { const y = py + (r - 1) / (n - 1) * ph; g.strokeStyle = 'rgba(90,70,48,.2)'; g.beginPath(); g.moveTo(px, y); g.lineTo(px + pw, y); g.stroke(); g.fillStyle = '#5a4630'; g.fillText(r + '위', 2, y + 4); }
+    const order = sim.marbles.map((_, i) => i).sort((a, b) => (a === me) - (b === me));
+    order.forEach((i) => line(rec.ranks.map((row, k) => [px + k / (T - 1) * pw, py + (row[i] - 1) / (n - 1) * ph]), hue(i), i === me ? 3.5 : 1.4));
+    g.fillStyle = '#5a4630'; g.fillText('0s', px, H - 6); g.fillText(rec.times[T - 1].toFixed(0) + 's', px + pw - 22, H - 6);
+  } else if (tab === 'speed') {
+    const fi = track.finishIdx, len = track.samples[fi].s != null ? track.samples[fi].s : fi, sp = sim.marbles.map((mm, i) => { const a = []; for (let k = 1; k <= SEC; k++) { const t1 = rec.secT[i][k], t0 = k === 1 ? sim.startTime ?? 0 : rec.secT[i][k - 1]; a.push(t1 != null && t0 != null && t1 > t0 ? (fi / SEC) / (t1 - t0) : null); } return a; });
+    let mx = 1; sp.forEach((a) => a.forEach((v) => { if (v) mx = Math.max(mx, v); }));
+    for (let k = 0; k <= 4; k++) { const y = py + k / 4 * ph; g.strokeStyle = 'rgba(90,70,48,.2)'; g.beginPath(); g.moveTo(px, y); g.lineTo(px + pw, y); g.stroke(); g.fillStyle = '#5a4630'; g.fillText((mx * (1 - k / 4)).toFixed(0), 4, y + 4); }
+    const order = sim.marbles.map((_, i) => i).sort((a, b) => (a === me) - (b === me));
+    order.forEach((i) => { const pts = []; sp[i].forEach((v, k) => { if (v != null) pts.push([px + k / (SEC - 1) * pw, py + (1 - v / mx) * ph]); }); if (pts.length > 1) line(pts, hue(i), i === me ? 3.5 : 1.2); });
+    g.fillStyle = '#5a4630'; for (let k = 0; k < SEC; k += 3) g.fillText((k + 1) + '구간', Math.min(px + k / (SEC - 1) * pw - 8, W - 34), H - 6); g.fillText('속도(칸/초)', px + pw - 60, py + 10);
+  } else {
+    const r = sim.ranking(), mx = Math.max(...sim.marbles.map((x) => x.odds));
+    const rowH = Math.min(22, (H - 8) / n); g.font = '12px system-ui,sans-serif';
+    r.forEach((mm, k) => { const y = 4 + k * rowH; g.fillStyle = hue(mm.id); g.fillRect(4, y + 3, 10, rowH - 6); g.fillStyle = mm.id === me ? '#a02020' : '#3a2a18'; g.fillText(`${k + 1}위 ${mm.name}`, 20, y + rowH * 0.68); const bw = (W - 200) * (mm.odds / mx); g.fillStyle = 'rgba(194,120,40,.55)'; g.fillRect(130, y + 4, Math.max(2, bw), rowH - 8); g.fillStyle = '#3a2a18'; g.fillText('x' + mm.odds.toFixed(1), 134 + bw, y + rowH * 0.68); });
+    g.fillStyle = '#5a4630'; g.fillText('배당', 130, H - 4);
+  }
+}
+let anTab = 'rank';
+function openAnalysis() { $('#analysis').classList.remove('hidden'); { const me = bet ? bet.id : -1, r = sim.ranking(), mm = sim.marbles[me]; $('#anNote').textContent = anTab === 'odds' && mm ? `내 구슬 ${mm.name}: ${r.indexOf(mm) + 1}위, 배당 x${mm.odds.toFixed(1)}` + (bet.stake > 0 ? (r[0].id === me ? `, 손익 +${Math.round(bet.stake * mm.odds) - bet.stake}G` : `, 손익 -${bet.stake}G`) : '') : anTab === 'rank' ? '굵은 선이 내 구슬 (위로 갈수록 앞서요)' : anTab === 'speed' ? '굵은 선이 내 구슬, 구간별 평균 속도' : ''; }
+  $('#anTabs').querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === anTab)); requestAnimationFrame(() => drawAnalysis(anTab)); }
+$('#anTabs').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { anTab = b.dataset.t; openAnalysis(); } else if (e.target.closest('[data-close]')) $('#analysis').classList.add('hidden'); };
 function showResult() {
   S.phase = 'result';
   const r = sim.ranking(), win = r[0], me = bet.id;
@@ -377,7 +417,7 @@ function showResult() {
   $('#rTitle').textContent = `${win.name} 우승`;
   $('#rBet').textContent = line;
   $('#board').innerHTML = r.map((m, k) => `<div class="brow ${m.id === me ? 'me' : ''}"><span class="n">${k + 1}</span><span class="d" style="--c:${hue(m.id)}"></span><span class="nm">${m.name}${m.id === me ? ' (내 구슬)' : ''}</span><span class="t">${m.finishTime != null ? m.finishTime.toFixed(2) + 's' : '미완주'}</span></div>`).join('');
-  show('result'); $('#mark').classList.add('hidden'); beep(784, 0.2, 'triangle'); setTimeout(() => beep(1046, 0.3, 'triangle'), 180);
+  $('#analysis').classList.add('hidden'); show('result'); $('#mark').classList.add('hidden'); beep(784, 0.2, 'triangle'); setTimeout(() => beep(1046, 0.3, 'triangle'), 180);
 }
 function confetti() {
   for (let i = 0; i < 40; i++) {
@@ -509,6 +549,7 @@ function frame(now) {
   }
   sim.step(dt);
   if (S.phase === 'race') {
+    recStep(dt);
     $('#timer').textContent = sim.time.toFixed(1);
     rankT += dt; if (rankT > 0.2) { rankT = 0; updateRankDom(); }
     if (sim.done) showResult();
@@ -545,5 +586,5 @@ function frame(now) {
   $('#loading').remove();
   if (params.get('seed')) { acts.toBet(); } else { show('menu'); }
   requestAnimationFrame(frame);
-  window.__game = { camera, S, get sim() { return sim; }, get track() { return track; }, acts };
+  window.__game = { camera, S, get sim() { return sim; }, get track() { return track; }, acts, startRace, ff(n) { for (let i = 0; i < n && !sim.done; i++) { sim.step(1 / 60); recStep(1 / 60); } }, openAnalysis, setTab(t) { anTab = t; } };
 })();
