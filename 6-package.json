@@ -1,0 +1,25 @@
+{
+  "name": "marble-fantasia",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "validate": "node tools/validate.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "@fontsource/cinzel-decorative": "^5.3.1",
+    "@fontsource/jua": "^5.3.1",
+    "@fontsource/noto-color-emoji": "^5.3.4",
+    "@fontsource/noto-serif-kr": "^5.3.2",
+    "@fontsource/unifrakturcook": "^5.3.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "*",
+    "vite": "^6.0.0"
+  }
+}

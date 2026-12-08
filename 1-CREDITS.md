@@ -1,0 +1,11 @@
+# Credits
+- Kenney Nature Kit, Castle Kit, Interface Sounds (CC0)
+- "Medieval: The Old Tower Inn" by AntumDeluge (CC0)
+- Kervan sky HDR, Poly Haven (CC0)
+- simple 3d crystals by rubberduck (CC0)
+- Noto Serif KR, Noto Color Emoji via @fontsource (OFL)
+- three.js (MIT), Rapier (Apache-2.0)
+- Inspiration only (no code copied): luxipux/advent-of-slop-06-goldbergs-toy-factory
+- Track textures (stone blocks, bark, cracked stone, gravel) + normal maps: "50 free textures-4 + normalmaps" by rubberduck (CC0)
+- UnifrakturCook, Cinzel Decorative via @fontsource (OFL)
+- UI sprites: Kenney "UI Pack (RPG Expansion)" (panels, buttons, bars; CC0) and Kenney "Game Icons" (CC0)
