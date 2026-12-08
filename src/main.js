@@ -339,6 +339,8 @@ const acts = {
   newTrack() { S.seed = randomSeed(); $('#seed').value = S.seed; S.chosen = -1; S.stake = 0; buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; },
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](); });
+document.addEventListener('touchend', (e) => { const t = e.target; if (t && t.tagName === 'INPUT' && document.activeElement !== t) setTimeout(() => t.focus(), 0); }, { passive: true });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 $('#seed').value = S.seed;
 
