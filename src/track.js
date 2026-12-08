@@ -13,11 +13,11 @@ export function profileY(x) {
 const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-function build(seed, attempt) {
+function build(seed, attempt, len) {
   const rng = mulberry32(hashSeed(seed + '#' + attempt));
   const segs = [{ type: 'start', len: 24, k: 0, s: 0.07 }];
   let total = 24, last = 'start', dir = rng() < 0.5 ? 1 : -1;
-  const target = 270 + rng() * 90;
+  const target0 = 270 + rng() * 90, target = len > 0 ? len : target0;
   while (total < target) {
     const r = rng();
     let type = r < 0.2 ? 'straight' : r < 0.46 ? 'curve' : r < 0.64 ? 'scurve' : r < 0.82 ? 'helix' : 'drop';
@@ -132,7 +132,7 @@ function build(seed, attempt) {
   return { seed, attempt, samples, n, P, vertices, indices, lat, obstacles, gateIdx: 18, finishIdx: n - 14, minY, segs };
 }
 
-export function generateTrack(seed) {
-  for (let a = 0; a < 60; a++) { const t = build(seed, a); if (t) return t; }
+export function generateTrack(seed, len = 0) {
+  for (let a = 0; a < 200; a++) { const t = build(seed, a, len); if (t) return t; }
   throw new Error('track generation failed for seed ' + seed);
 }

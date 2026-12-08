@@ -29,12 +29,14 @@ const STAKES = [0, 50, 100, 250, -1];
 // ---------- state ----------
 const params = new URLSearchParams(location.search);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const MAXLEN = 20000, MINLEN = 300;
 const S = {
   phase: 'menu', // menu | bet | countdown | race | result
   seed: normalizeSeed(params.get('seed')) || '',
   theme: THEME_ORDER.includes(params.get('theme')) ? params.get('theme') : store.get('mcr_theme', 'castle'),
   count: [8, 12, 16, 20].includes(+params.get('n')) ? +params.get('n') : +store.get('mcr_count', 8),
   quality: QKEYS.includes(store.get('mcr_q', '')) ? store.get('mcr_q') : (matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'),
+  len: Math.max(0, Math.min(MAXLEN, Math.round(+params.get('len')) || 0)),
   coins: +store.get('mcr_coins', 1000),
   chosen: -1, stake: 0, cam: 'mine', energy: 100, cheers: 3, shakeT: 0, muted: store.get('mcr_muted', '0') === '1',
 };
@@ -159,7 +161,7 @@ function dispose(obj) {
 function buildWorld() {
   if (sim) { sim.world.free(); }
   if (marbleGroup) { scene.remove(marbleGroup); dispose(marbleGroup); }
-  track = generateTrack(S.seed);
+  track = generateTrack(S.seed, S.len >= MINLEN ? S.len : 0);
   sim = createSim(RAPIER, track, { count: S.count, seed: S.seed });
   marbleGroup = new THREE.Group(); marbleMeshes = [];
   sim.marbles.forEach((m, i) => {
@@ -269,7 +271,12 @@ function chips(el, items, cur, fn) {
   el.innerHTML = items.map((it) => `<button class="chip ${it.key == cur ? 'on' : ''}" data-k="${it.key}">${it.label}</button>`).join('');
   el.onclick = (e) => { const b = e.target.closest('.chip'); if (b) fn(b.dataset.k); };
 }
+function estTime(L) { const s = Math.round((L || 315) / 6.6); return s < 90 ? `약 ${s}초` : `약 ${Math.round(s / 60)}분`; }
+function renderLen() { const e = $('#lenNote'); if (e) e.textContent = (S.len >= MINLEN ? `${S.len}m` : '기본 약 270~360m') + ' · 예상 ' + estTime(S.len >= MINLEN ? S.len : 315); }
+$('#lenIn').oninput = (e) => { const v = Math.round(+e.target.value); S.len = v >= MINLEN ? Math.min(MAXLEN, v) : 0; renderLen(); };
+$('#lenIn').onchange = (e) => { const v = Math.round(+e.target.value); if (v && v < MINLEN) { e.target.value = MINLEN; S.len = MINLEN; toast(`최소 ${MINLEN}m`); } if (v > MAXLEN) { e.target.value = MAXLEN; S.len = MAXLEN; toast(`최대 ${MAXLEN}m`); } renderLen(); };
 function renderMenu() {
+  renderLen();
   chips($('#themeChips'), THEME_ORDER.map((k) => ({ key: k, label: `${THEMES[k].name}<small>${THEMES[k].desc}</small>` })), S.theme, (k) => { S.theme = k; store.set('mcr_theme', k); buildVisuals(); renderMenu(); });
   chips($('#countChips'), [8, 12, 16, 20].map((n) => ({ key: n, label: n + '마리' })), S.count, (k) => { S.count = +k; store.set('mcr_count', k); renderMenu(); });
   chips($('#qualChips'), QKEYS.map((k) => ({ key: k, label: QUALITY[k].name })), S.quality, (k) => setQuality(k));
@@ -296,13 +303,13 @@ $('#stakes').onclick = (e) => {
 };
 $('#camRow').onclick = (e) => { const b = e.target.closest('[data-cam]'); if (b) { S.cam = b.dataset.cam; markCam(); } };
 function markCam() { document.querySelectorAll('#camRow .ibtn').forEach((b) => b.classList.toggle('on', b.dataset.cam === S.cam)); }
-function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}`; }
+function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? "&len=" + S.len : ""}`; }
 async function share() {
   const url = shareUrl(), text = `마블 시티 러시 시드 ${S.seed}`;
   try { if (navigator.share) { await navigator.share({ title: '마블 시티 러시', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); } catch { prompt('링크', url); }
 }
-function setUrl() { try { history.replaceState(null, '', `?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}`); } catch {} }
+function setUrl() { try { history.replaceState(null, '', `?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? '&len=' + S.len : ''}`); } catch {} }
 
 const acts = {
   analysis() { openAnalysis(); },
@@ -616,6 +623,7 @@ function frame(now) {
   await loadAssets();
   await loadEnv();
   if (!S.seed) S.seed = randomSeed();
+  if (S.len >= MINLEN) $('#lenIn').value = S.len;
   buildWorld();
   $('#seed').value = params.get('seed') ? S.seed : '';
   $('#coinN').textContent = S.coins;

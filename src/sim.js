@@ -143,7 +143,7 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
       if (m.stuckT > 4.5) { teleport(m, m.idx + 4, 6); m.rescues++; sim.rescues++; m.stuckT = 0; }
     }
     const all = marbles.every((m) => m.finishTime != null);
-    if (sim.started && (all || (sim.firstFinish != null && sim.time - sim.firstFinish > 18) || sim.time > 170)) sim.done = true;
+    if (sim.started && (all || (sim.firstFinish != null && sim.time - sim.firstFinish > 18) || sim.time > 170 + Math.max(0, track.n - 380) / 5)) sim.done = true;
   };
   sim.ranking = () => {
     const fin = sim.finishOrder.map((id) => marbles[id]);

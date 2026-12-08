@@ -38,8 +38,9 @@ function voxGeo(id) {
 export function disposeVoxCache() { /* geometries are shared across rebuilds; kept for the session */ }
 
 export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
-  const g = new THREE.Group(), gy = track.minY - 34, cell = 4;
+  const g = new THREE.Group(), gy = track.minY - 34;
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, rx = (b.x1 - b.x0) / 2 + 40, rz = (b.z1 - b.z0) / 2 + 40;
+  const cell = Math.max(4, Math.ceil(Math.max(rx, rz) / 80)); // keeps long tracks to a bounded number of terrain columns
   const waterY = gy - 7;
   // height field: stepped island with a soft edge
   const ph = rng() * 100;
