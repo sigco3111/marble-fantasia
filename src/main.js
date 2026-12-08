@@ -56,7 +56,7 @@ function makeRenderer() {
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.75;
   setupComposer();
-  resize();
+  resize(true);
 }
 let composer, bloom;
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
@@ -80,8 +80,11 @@ function setupComposer() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }
-function resize() {
+let _rw = 0, _rh = 0;
+function resize(force) {
   const w = innerWidth, h = innerHeight;
+  if (!force && w === _rw && Math.abs(h - _rh) < 2) return;
+  _rw = w; _rh = h;
   renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -93,7 +96,7 @@ sun = new THREE.DirectionalLight(0xffffff, 2);
 sun.position.set(40, 80, 30);
 scene.add(hemi, sun, sun.target);
 makeRenderer();
-addEventListener('resize', resize);
+let _rt = 0; addEventListener('resize', () => { clearTimeout(_rt); _rt = setTimeout(() => resize(), 120); });
 
 // ---------- audio (catalog sounds: Kenney Interface Sounds CC0, music: The Old Tower Inn CC0) ----------
 const BASE = import.meta.env.BASE_URL;
@@ -262,7 +265,7 @@ function renderMenu() {
   chips($('#countChips'), [8, 12, 16, 20].map((n) => ({ key: n, label: n + '마리' })), S.count, (k) => { S.count = +k; store.set('mcr_count', k); renderMenu(); });
   chips($('#qualChips'), QKEYS.map((k) => ({ key: k, label: QUALITY[k].name })), S.quality, (k) => setQuality(k));
 }
-function setQuality(k) { S.quality = k; store.set('mcr_q', k); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[k].pr)); renderer.shadowMap.enabled = QUALITY[k].shadow; setupComposer(); resize(); if (themeGroup) buildVisuals(); renderMenu(); }
+function setQuality(k) { S.quality = k; store.set('mcr_q', k); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[k].pr)); renderer.shadowMap.enabled = QUALITY[k].shadow; setupComposer(); resize(true); if (themeGroup) buildVisuals(); renderMenu(); }
 function renderBet() {
   $('#seedTag').textContent = '시드 ' + S.seed;
   $('#cards').innerHTML = sim.marbles.map((m, i) => `<div class="card ${S.chosen === i ? 'on' : ''}" data-i="${i}"><div class="dot" style="--c:${hue(i)}">${i + 1}</div>${m.name}<br><em>x${m.odds.toFixed(1)}</em></div>`).join('');
@@ -299,15 +302,15 @@ const acts = {
     const typed = normalizeSeed($('#seed').value);
     S.seed = typed || randomSeed(); $('#seed').value = S.seed;
     S.chosen = -1; S.stake = 0;
-    buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; beep(600, 0.08, 'triangle');
+    buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; flyInit = false; beep(600, 0.08, 'triangle');
   },
   toMenu() { S.phase = 'menu'; show('menu'); renderMenu(); },
   theme() { const k = THEME_ORDER[(THEME_ORDER.indexOf(S.theme) + 1) % THEME_ORDER.length]; S.theme = k; store.set('mcr_theme', k); buildVisuals(); setUrl(); toast(THEMES[k].name); },
   share,
   start() { if (S.chosen < 0) return; beginCountdown(); },
   cheer() { doCheer(); },
-  quit() { S.phase = 'bet'; buildWorld(); renderBet(); show('bet'); flyT = 0; $('#mark').classList.add('hidden'); },
-  again() { S.phase = 'bet'; buildWorld(); renderBet(); show('bet'); flyT = 0; },
+  quit() { S.phase = 'bet'; buildWorld(); renderBet(); show("bet"); flyT = 0; flyInit = false; $('#mark').classList.add('hidden'); },
+  again() { S.phase = 'bet'; buildWorld(); renderBet(); show("bet"); flyT = 0; flyInit = false; },
   newTrack() { S.seed = randomSeed(); $('#seed').value = S.seed; S.chosen = -1; S.stake = 0; buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; },
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](); });
@@ -375,7 +378,7 @@ function confetti() {
 
 // ---------- camera ----------
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
-let camInit = false;
+let camInit = false, flyInit = false, fadeWrap = false;
 function sampleAt(f) {
   const i = Math.max(0, Math.min(track.n - 2, Math.floor(f))), a = track.samples[i], b = track.samples[i + 1], t = f - i;
   return { p: a.p.map((v, k) => v + (b.p[k] - v) * t), t: a.t };
@@ -403,12 +406,16 @@ function followMarble(m, dt, dist, height, ahead) {
 }
 function updateCamera(dt) {
   if (S.phase === 'menu' || S.phase === 'bet' || S.phase === 'result') {
-    flyT += dt * 14; const lim = track.n - 30; if (flyT > lim) flyT = 0;
-    const a = sampleAt(flyT), b = sampleAt(flyT + 18), up = 7;
-    camPos.set(a.p[0] - a.t[0] * 12, a.p[1] - a.t[1] * 12 + up, a.p[2] - a.t[2] * 12);
-    camLook.set(b.p[0], b.p[1] + 1, b.p[2]); camInit = false;
-    if (S.phase === 'result') { camInit = false; }
+    // slow, smoothed fly-over behind overlays (fast/unsmoothed motion looked like screen shake on phones)
+    if (!fadeWrap) { flyT += dt * 3.5; const lim = track.n - 30; if (flyT > lim) { fadeWrap = true; canvas.style.transition = 'opacity .35s'; canvas.style.opacity = '0'; setTimeout(() => { flyT = 0; flyInit = false; canvas.style.opacity = '1'; fadeWrap = false; }, 420); } }
+    const a = sampleAt(flyT), b = sampleAt(flyT + 14), up = 7;
+    tmp2.set(a.p[0] - a.t[0] * 12, a.p[1] - a.t[1] * 12 + up, a.p[2] - a.t[2] * 12);
+    tmp.set(b.p[0], b.p[1] + 1, b.p[2]);
+    if (!flyInit) { camPos.copy(tmp2); camLook.copy(tmp); flyInit = true; }
+    else { camPos.lerp(tmp2, 1 - Math.exp(-dt * 2.5)); camLook.lerp(tmp, 1 - Math.exp(-dt * 2)); }
+    camInit = false;
   } else {
+    flyInit = false;
     const r = sim.ranking(), lead = r[0], mine = sim.marbles[bet.id];
     const portrait = innerWidth / innerHeight < 0.8, k = portrait ? 1.15 : 1;
     if (S.phase === 'countdown') followMarble(mine, dt, 7 * k, 4.2, 6);
@@ -431,8 +438,8 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!sim) return;
   // adaptive quality: drop one step when it stays under ~28 fps
-  fpsAcc += dt; fpsN++;
-  if (fpsAcc > 1) { const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; lowT = fps < 28 ? lowT + 1 : 0; if (lowT >= 3 && S.quality !== 'low') { setQuality(S.quality === 'high' ? 'mid' : 'low'); toast('화질을 낮춰 부드럽게 맞췄어요'); lowT = 0; } }
+  if (S.phase !== 'race' || document.hidden) { fpsAcc = 0; fpsN = 0; lowT = 0; } else { fpsAcc += dt; fpsN++; }
+  if (fpsAcc > 1) { const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; lowT = fps < 28 ? lowT + 1 : 0; if (lowT >= 4 && S.quality !== 'low') { setQuality(S.quality === 'high' ? 'mid' : 'low'); toast('화질을 낮춰 부드럽게 맞췄어요'); lowT = 0; } }
   if (S.phase === 'countdown') {
     countT -= dt; const c = Math.ceil(countT - 0.2);
     if (c !== lastCount && c > 0 && c <= 3) { lastCount = c; $('#count').textContent = c; beep(440, 0.12); const el = $('#count'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
@@ -478,5 +485,5 @@ function frame(now) {
   $('#loading').remove();
   if (params.get('seed')) { acts.toBet(); } else { show('menu'); }
   requestAnimationFrame(frame);
-  window.__game = { S, get sim() { return sim; }, get track() { return track; }, acts };
+  window.__game = { camera, S, get sim() { return sim; }, get track() { return track; }, acts };
 })();
