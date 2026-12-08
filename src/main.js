@@ -360,7 +360,7 @@ function doCheer() {
   S.cheers--; $('.cheerTxt').textContent = '응원 ' + S.cheers + '/3'; $('#cheer').classList.toggle('off', S.cheers <= 0);
   $('#cheerBar').style.transform = `scaleX(${S.cheers / 3})`;
   beep(392, 0.08, 'triangle', 0.07); setTimeout(() => beep(523, 0.08, 'triangle', 0.07), 70); setTimeout(() => beep(784, 0.16, 'triangle', 0.07), 140);
-  S.shakeT = 0.3; sim.shake(0.18); // equal weak tremor for every marble + a short, small camera tremor
+  S.shakeT = 0.3; sim.shake(0.9); // equal weak tremor for every marble + a short, small camera tremor
   beep(880 + Math.random() * 200, 0.08, 'triangle', 0.07);
   const btn = $('#cheer').getBoundingClientRect();
   for (let i = 0; i < 3; i++) {
@@ -519,7 +519,7 @@ function updateCamera(dt) {
   const baseFov = innerWidth / innerHeight < 0.8 ? 74 : 60, tf = baseFov + Math.min(14, spd * 0.55);
   camera.fov += (tf - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix();
   camera.position.copy(camPos); camera.lookAt(camLook);
-  if (S.shakeT > 0) { S.shakeT = Math.max(0, S.shakeT - dt); const a = 0.13 * (S.shakeT / 0.3), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.7) * a; camera.position.y += Math.sin(t * 2.3) * a; camera.position.z += Math.cos(t * 1.3) * a; }
+  if (S.shakeT > 0) { S.shakeT = Math.max(0, S.shakeT - dt); const a = 0.6 * (S.shakeT / 0.3), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.7) * a; camera.position.y += Math.sin(t * 2.3) * a; camera.position.z += Math.cos(t * 1.3) * a; }
   if (window.__dbgCam) { camera.position.set(...window.__dbgCam.p); camera.lookAt(...window.__dbgCam.l); }
   if (sun.castShadow) { sun.position.set(camLook.x + 30, camLook.y + 60, camLook.z + 20); sun.target.position.copy(camLook); }
 }

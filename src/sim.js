@@ -148,10 +148,10 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X' } = {}) {
     m.body.applyImpulse({ x: s.t[0] * 0.55 * power + s.u[0] * 0.15, y: s.t[1] * 0.55 * power + s.u[1] * 0.15, z: s.t[2] * 0.55 * power + s.u[2] * 0.15 }, true);
   };
   // equal tremor for every marble still racing: small random sideways/up impulse (weak: never throws a marble off the track)
-  sim.shake = (power = 0.18) => {
+  sim.shake = (power = 0.9) => {
     for (const m of marbles) {
       if (m.finishTime != null) continue; const s = S[m.idx];
-      const a = (Math.random() - 0.5) * 2 * power, b = (0.4 + Math.random() * 0.6) * power * 0.6;
+      const a = (Math.random() - 0.5) * 2 * power, b = (0.4 + Math.random() * 0.6) * Math.min(power, 0.35) * 0.6;
       m.body.applyImpulse({ x: s.r[0] * a + s.u[0] * b, y: s.r[1] * a + s.u[1] * b, z: s.r[2] * a + s.u[2] * b }, true);
     }
   };
