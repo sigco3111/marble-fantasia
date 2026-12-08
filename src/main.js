@@ -167,7 +167,7 @@ function buildWorld() {
     mesh.castShadow = true; marbleGroup.add(mesh); marbleMeshes.push(mesh);
   });
   scene.add(marbleGroup);
-  buildVisuals();
+  buildVisuals(); initFx();
   S.chosen = Math.min(S.chosen, S.count - 1);
 }
 function frameQuat(i) {
@@ -186,11 +186,12 @@ function buildVisuals() {
   const th = THEMES[S.theme], q = QUALITY[S.quality];
   if (themeGroup) { scene.remove(themeGroup); dispose(themeGroup); }
   themeGroup = new THREE.Group(); spinnerViews = [];
-  scene.background = gradientTex(th.bg[0], th.bg[1]);
-  if (th.sky) loadSky(th.sky);
-  scene.fog = new THREE.Fog(th.fog[0], th.fog[1], th.fog[2]);
-  hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
-  sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
+  const vox = !!th.decorVox && S.bg !== 'hdri';
+  scene.background = vox ? gradientTex('#4f9de6', '#d9efff') : gradientTex(th.bg[0], th.bg[1]);
+  if (th.sky && !vox) loadSky(th.sky);
+  scene.fog = vox ? new THREE.Fog('#cfe6f7', 260, 1100) : new THREE.Fog(th.fog[0], th.fog[1], th.fog[2]);
+  if (vox) { hemi.color.set('#e4f1ff'); hemi.groundColor.set('#8fa86a'); hemi.intensity = 0.95; sun.color.set('#fff1d6'); sun.intensity = th.sun[1]; }
+  else { hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2]; sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; }
   sun.castShadow = q.shadow;
   if (q.shadow) { const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 220; sun.shadow.mapSize.set(q.sm, q.sm); sun.shadow.normalBias = 0.04; sun.shadow.bias = -0.0008; sc.updateProjectionMatrix(); }
   // track mesh
@@ -253,7 +254,7 @@ function buildVisuals() {
   const banner = new THREE.Mesh(new THREE.BoxGeometry((TRACK_W + 0.4) * 2, 1.6, 0.4), new THREE.MeshStandardMaterial({ map: bt }));
   banner.position.y = 7; fg.add(banner); themeGroup.add(fg);
   // decoration (seeded so the same seed looks the same)
-  themeGroup.add(th.decor(track, mulberry32(hashSeed(S.seed + '|decor')), q));
+  themeGroup.add((vox ? th.decorVox : th.decor).call(th, track, mulberry32(hashSeed(S.seed + '|decor')), q));
   scene.add(themeGroup);
 }
 
@@ -443,6 +444,55 @@ function updateCamera(dt) {
   if (sun.castShadow) { sun.position.set(camLook.x + 30, camLook.y + 60, camLook.z + 20); sun.target.position.copy(camLook); }
 }
 
+
+// ---------- effects: marble trails + collision sparks (additive sprites, tiny cost) ----------
+let fxTex; const TRAIL = 20, SPARKS = 160;
+let trail, trailPos, trailCol, trailT = 0, trailBase = [], spark, sparkPos, sparkVel, sparkLife, sparkN = 0, prevSpd = [];
+function fxSprite() { if (fxTex) return fxTex; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); fxTex = new THREE.CanvasTexture(c); return fxTex; }
+function initFx() {
+  if (trail) { scene.remove(trail, spark); trail.geometry.dispose(); spark.geometry.dispose(); }
+  const n = sim.marbles.length;
+  trailPos = new Float32Array(n * TRAIL * 3); trailCol = new Float32Array(n * TRAIL * 3); trailBase = sim.marbles.map((_, i) => new THREE.Color(hue(i)));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(trailPos, 3)); g.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+  trail = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.7, map: fxSprite(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+  trail.frustumCulled = false; scene.add(trail);
+  sparkPos = new Float32Array(SPARKS * 3); sparkVel = new Float32Array(SPARKS * 3); sparkLife = new Float32Array(SPARKS); sparkN = 0; prevSpd = new Array(n).fill(0);
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+  spark = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.45, map: fxSprite(), color: '#ffe3a0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+  spark.frustumCulled = false; scene.add(spark);
+  for (let i = 0; i < SPARKS; i++) sparkPos[i * 3 + 1] = -9999;
+  trailT = 0;
+}
+function updateFx(dt, racing) {
+  if (!trail) return;
+  const n = sim.marbles.length;
+  if (racing) {
+    trailT += dt;
+    if (trailT > 0.04) {
+      trailT = 0;
+      for (let i = 0; i < n; i++) {
+        const o = i * TRAIL * 3; trailPos.copyWithin(o + 3, o, o + (TRAIL - 1) * 3);
+        const t = sim.marbles[i].body.translation(); trailPos[o] = t.x; trailPos[o + 1] = t.y + 0.1; trailPos[o + 2] = t.z;
+        for (let k = 0; k < TRAIL; k++) { const f = Math.pow(1 - k / TRAIL, 2) * 0.55, c = trailBase[i], b = (o + k * 3); trailCol[b] = c.r * f; trailCol[b + 1] = c.g * f; trailCol[b + 2] = c.b * f; }
+      }
+      trail.geometry.attributes.position.needsUpdate = true; trail.geometry.attributes.color.needsUpdate = true;
+    }
+    // collision sparks: a sudden speed drop means the marble hit something
+    for (let i = 0; i < n; i++) {
+      const v = sim.marbles[i].body.linvel(), sp = Math.hypot(v.x, v.y, v.z);
+      if (prevSpd[i] > 5 && sp < prevSpd[i] * 0.72) {
+        const t = sim.marbles[i].body.translation();
+        for (let k = 0; k < 6; k++) { const j = sparkN++ % SPARKS; sparkPos[j * 3] = t.x; sparkPos[j * 3 + 1] = t.y; sparkPos[j * 3 + 2] = t.z; sparkVel[j * 3] = (Math.random() - 0.5) * 7; sparkVel[j * 3 + 1] = Math.random() * 5 + 1; sparkVel[j * 3 + 2] = (Math.random() - 0.5) * 7; sparkLife[j] = 0.45; }
+      }
+      prevSpd[i] = sp;
+    }
+  }
+  for (let j = 0; j < SPARKS; j++) {
+    if (sparkLife[j] > 0) { sparkLife[j] -= dt; sparkVel[j * 3 + 1] -= 14 * dt; sparkPos[j * 3] += sparkVel[j * 3] * dt; sparkPos[j * 3 + 1] += sparkVel[j * 3 + 1] * dt; sparkPos[j * 3 + 2] += sparkVel[j * 3 + 2] * dt; if (sparkLife[j] <= 0) sparkPos[j * 3 + 1] = -9999; }
+  }
+  spark.geometry.attributes.position.needsUpdate = true;
+}
+
 // ---------- main loop ----------
 let last = performance.now(), fpsAcc = 0, fpsN = 0, lowT = 0;
 function frame(now) {
@@ -469,6 +519,7 @@ function frame(now) {
   sim.marbles.forEach((m, i) => { const t = m.body.translation(), q = m.body.rotation(); marbleMeshes[i].position.set(t.x, t.y, t.z); marbleMeshes[i].quaternion.set(q.x, q.y, q.z, q.w); });
   sim.spinners.forEach((sp, i) => { const v = spinnerViews[i]; if (v) v.bar.rotation.y = sp.angle; });
   updateCamera(dt);
+  updateFx(dt, S.phase === 'race');
   // chosen marble marker
   const mk = $('#mark');
   if (S.chosen >= 0 && (S.phase === 'bet' || S.phase === 'countdown' || S.phase === 'race')) {
