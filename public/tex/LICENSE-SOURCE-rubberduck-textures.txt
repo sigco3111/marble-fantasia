@@ -1,0 +1,8 @@
+이 파일은 수집자가 작성했습니다. 원본 배포본에는 라이선스 파일이 없었습니다.
+
+팩: 50 free textures-4 + normalmaps
+제작자: rubberduck (https://opengameart.org/users/rubberduck)
+원본 배포 페이지: https://opengameart.org/content/50-free-textures-4-normalmaps (2026-10-28 확인, CC0 표기)
+라이선스: CC0 — 원본 배포 페이지의 표기를 근거로 합니다.
+원본 아카이브: 50-free-textures-4%2Bnormalmaps.zip (SHA-256: 5bbb93d17f50b0bc99fd2b7a41a8033c1157121666dbc701d078e53bcc9d9100)
+원본 파일 내용은 바이트 그대로 보존했으며, 이 안내 파일만 추가했습니다.
