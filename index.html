@@ -21,12 +21,13 @@
     <div class="panel">
       <label class="lbl">트랙 시드</label>
       <div class="row"><input id="seed" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="비워두면 랜덤"><button class="ibtn" data-act="dice" aria-label="랜덤 시드"><i class="ic i-star"></i></button></div>
+      <label class="lbl">트랙 길이 (m) · 비우면 기본</label>
+      <div class="row lenRow"><input id="lenIn" type="number" inputmode="numeric" min="300" max="20000" placeholder="기본" aria-label="트랙 길이 미터"><span class="unit">m</span><div class="seedtag lenNote" id="lenNote"></div></div>
+      <div class="chips" id="lenChips"></div>
       <label class="lbl">테마</label>
       <div class="chips" id="themeChips"></div>
       <label class="lbl">구슬 수</label>
       <div class="chips" id="countChips"></div>
-      <label class="lbl">트랙 길이 (m, 비우면 기본)</label>
-      <input id="lenIn" type="number" inputmode="numeric" min="300" max="20000" placeholder="예: 3000" class="seedin"><div class="seedtag" id="lenNote"></div>
       <label class="lbl">화질</label>
       <div class="chips" id="qualChips"></div>
     </div>
