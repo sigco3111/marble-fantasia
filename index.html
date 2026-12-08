@@ -43,7 +43,7 @@
       <button class="ibtn" data-act="share" aria-label="공유"><i class="ic i-share2"></i></button>
     </div>
     <div class="sheet">
-      <div class="ribbon">응원할 구슬을 고르세요</div><div class="sheetHead" id="betInfo"></div>
+      <div class="ribbon">응원할 구슬을 고르세요</div><div class="sheetHead" id="betInfo"></div><button class="guideBtn" data-act="guide" aria-label="특수 구간 안내">? 구간 안내</button>
       <div class="cards" id="cards"></div>
       <div class="stakeRow" id="stakes"></div>
       <button class="btn big go" data-act="start" id="startBtn">레이스 시작</button>
@@ -78,10 +78,18 @@
         <button class="btn" data-act="again">같은 트랙</button>
         <button class="btn go" data-act="newTrack">새 트랙</button>
       </div>
+      <div class="row2"><button class="btn" data-act="toMenu">시드·길이 바꾸기</button></div>
       <div class="row2">
         <button class="btn" data-act="theme"><i class="ic i-menuGrid"></i>테마</button>
         <button class="btn" data-act="share"><i class="ic i-share2"></i>공유</button>
       </div>
+    </div>
+  </section>
+  <section id="guide" class="screen hidden">
+    <div class="panel resultPanel anPanel">
+      <div class="rtitle">특수 구간 안내</div>
+      <div class="gList" id="gList"></div>
+      <div class="row2"><button class="btn go" data-close="1">알겠어요</button></div>
     </div>
   </section>
   <section id="analysis" class="screen hidden">
