@@ -10,6 +10,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { VOX_CFG } from './voxdiorama.js';
 import { generateTrack, TRACK_W } from './track.js';
 import { createSim, MARBLE_R } from './sim.js';
 import { THEMES, THEME_ORDER, gradientTex } from './themes.js';
@@ -189,10 +190,11 @@ function buildVisuals() {
   if (themeGroup) { scene.remove(themeGroup); dispose(themeGroup); }
   themeGroup = new THREE.Group(); spinnerViews = [];
   const vox = !!th.decorVox && S.bg !== 'hdri';
-  scene.background = vox ? gradientTex('#4f9de6', '#d9efff') : gradientTex(th.bg[0], th.bg[1]);
+  const VC = VOX_CFG[th.id] || VOX_CFG.castle;
+  scene.background = vox ? gradientTex(VC.sky[0], VC.sky[1]) : gradientTex(th.bg[0], th.bg[1]);
   if (th.sky && !vox) loadSky(th.sky);
-  scene.fog = vox ? new THREE.Fog('#cfe6f7', 260, 1100) : new THREE.Fog(th.fog[0], th.fog[1], th.fog[2]);
-  if (vox) { hemi.color.set('#e4f1ff'); hemi.groundColor.set('#8fa86a'); hemi.intensity = 0.95; sun.color.set('#fff1d6'); sun.intensity = th.sun[1]; }
+  scene.fog = vox ? new THREE.Fog(VC.fog[0], VC.fog[1], VC.fog[2]) : new THREE.Fog(th.fog[0], th.fog[1], th.fog[2]);
+  if (vox) { hemi.color.set(VC.hemi[0]); hemi.groundColor.set(VC.hemi[1]); hemi.intensity = VC.hemi[2]; sun.color.set(VC.sun); sun.intensity = th.sun[1]; }
   else { hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2]; sun.color.set(th.sun[0]); sun.intensity = th.sun[1]; }
   sun.castShadow = q.shadow;
   if (q.shadow) { const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 220; sun.shadow.mapSize.set(q.sm, q.sm); sun.shadow.normalBias = 0.04; sun.shadow.bias = -0.0008; sc.updateProjectionMatrix(); }

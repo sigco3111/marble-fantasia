@@ -398,7 +398,7 @@ castle.decor = function (track, rng, q) {
   return g;
 };
 castle.decorVox = function (track, rng, q) {
-  const g = buildVoxDiorama(track, rng, bounds(track, 60), spots);
+  const g = buildVoxDiorama(track, rng, bounds(track, 60), spots, { theme: 'castle' });
   { const hA = g.userData.hAt, sp = spots(track, rng, 14, 20).filter((s) => hA(s.x, s.z) != null);
     sp.slice(0, 5).forEach((s) => { const t = tower({ x: s.x, z: s.z, k: s.k, k2: s.k2, k3: s.k3 }, hA(s.x, s.z) - 0.3, 0.55, 2 + Math.floor(s.k * 3), s.k3 < 0.5 ? 'towerSquareTopRoofHigh' : 'towerSquareTopRoof'); g.add(t); });
     g.add(instProp('wall', sp.slice(5), (s, d) => { d.position.set(s.x, hA(s.x, s.z) - 0.3, s.z); d.scale.setScalar(0.5 + s.k * 0.2); d.rotation.y = Math.floor(s.k2 * 4) * Math.PI / 2; })); }
@@ -433,6 +433,7 @@ crystal.decor = function (track, rng, q) {
   return g;
 };
 
+for (const [k, th] of Object.entries({ forest, crystal, dragon })) th.decorVox = function (track, rng, q) { const g = buildVoxDiorama(track, rng, bounds(track, 60), spots, { theme: k }); g.add(motes(track, rng, 160, k === 'crystal' ? '#bfa8ff' : k === 'dragon' ? '#ff9a50' : '#d8ff8a', 0.5, 16)); return g; };
 THEMES.castle = castle; THEMES.forest = forest; THEMES.crystal = crystal; THEMES.dragon = dragon;
 delete THEMES.dungeon;
 export const THEME_ORDER = ['castle', 'forest', 'crystal', 'dragon'];

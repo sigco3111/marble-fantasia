@@ -37,7 +37,20 @@ function voxGeo(id) {
 }
 export function disposeVoxCache() { /* geometries are shared across rebuilds; kept for the session */ }
 
+export const VOX_CFG = {
+  castle: { sky: ['#4f9de6', '#d9efff'], fog: ['#cfe6f7', 260, 1100], hemi: ['#e4f1ff', '#8fa86a', 0.95], sun: '#fff1d6', grass: [0.28, 0.62, 0.17], strata: ['#6a5a48', '#7d6a52', '#58493a', '#8a7658', '#4a3a30', '#74644e'], water: '#3f9ad8', cloud: '#ffffff', waterEmis: 0 },
+  forest: { sky: ['#6fa889', '#e3f1c9'], fog: ['#c3dcc0', 200, 900], hemi: ['#dff0d8', '#4f7a45', 0.95], sun: '#fff0c8', grass: [0.31, 0.6, 0.15], strata: ['#4f4636', '#5f523c', '#3f382c', '#6b5c40', '#3a3026', '#58503a'], water: '#3a8f8a', cloud: '#f2fff0', waterEmis: 0 },
+  crystal: { sky: ['#150c38', '#7a58c8'], fog: ['#4a3a86', 160, 800], hemi: ['#a99aff', '#2b2a6a', 0.9], sun: '#b8c8ff', grass: [0.64, 0.5, 0.16], strata: ['#3f3a74', '#4c4688', '#2f2c5c', '#5a5496', '#26244c', '#463f80'], water: '#3a2aa8', cloud: '#cdbdff', waterEmis: 0.25 },
+  dragon: { sky: ['#240c10', '#c4502a'], fog: ['#5a2a24', 160, 800], hemi: ['#ff9a70', '#3a1410', 0.9], sun: '#ffb070', grass: [0.03, 0.3, 0.09], strata: ['#3a2a28', '#4a3430', '#2a1e1c', '#5a3e36', '#241a18', '#463228'], water: '#ff5a14', cloud: '#7a4a40', waterEmis: 1.4 },
+};
+const PROPS_CFG = {
+  castle: null,
+  forest: { trees: [[332, 333, 334, 329, 330, 35], 170, 0.62, null], small: [[33, 246, 134, 337, 339], 90, 0.6, null], vill: [[173, 174, 283], 10, 0.7, null] },
+  crystal: { trees: [[35, 35, 102, 63, 64], 110, 0.7, '#9d8cff'], small: [[246, 102, 304, 360], 70, 0.8, '#7fe8ff'], vill: [[361, 304, 302], 8, 0.8, '#b79cff'] },
+  dragon: { trees: [[35, 183, 188, 190], 110, 0.7, '#7a5048'], small: [[246, 304, 302, 191], 70, 0.8, '#a04a38'], vill: [[361, 173, 304, 174], 10, 0.9, '#9a5a48'] },
+};
 export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
+  const C0 = VOX_CFG[opts.theme] || VOX_CFG.castle, PC = PROPS_CFG[opts.theme] || null;
   const g = new THREE.Group(), gy = track.minY - 34;
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, rx = (b.x1 - b.x0) / 2 + 40, rz = (b.z1 - b.z0) / 2 + 40;
   const cell = Math.max(4, Math.ceil(Math.max(rx, rz) / 80)); // keeps long tracks to a bounded number of terrain columns
@@ -52,7 +65,7 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
   };
   const cols = [], cmap = new Map(), key = (x, z) => Math.round((x - cx) / cell) + ',' + Math.round((z - cz) / cell);
   for (let x = cx - rx - cell; x < cx + rx + cell; x += cell) for (let z = cz - rz - cell; z < cz + rz + cell; z += cell) { const h = hAt(x, z); if (h != null) { const c = { x, z, h }; cols.push(c); cmap.set(key(x, z), c); } }
-  const strata = ['#6a5a48', '#7d6a52', '#58493a', '#8a7658', '#4a3a30', '#74644e'].map((c) => new THREE.Color(c));
+  const strata = C0.strata.map((c) => new THREE.Color(c));
   const caps = [], bodies = [];
   for (const c of cols) {
     let lo = c.h; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = cmap.get(key(c.x + dx * cell, c.z + dz * cell)); lo = Math.min(lo, n ? n.h : waterY); }
@@ -65,7 +78,7 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
   caps.forEach((c, i) => {
     d.rotation.set(0, 0, 0); d.position.set(c.x, c.h - 0.8, c.z); d.scale.set(cell, 0.8, cell); d.updateMatrix(); grass.setMatrixAt(i, d.matrix);
     const n = Math.sin(c.x * 0.11 + ph) * Math.cos(c.z * 0.09) * 0.5 + 0.5;
-    grass.setColorAt(i, col.setHSL(0.28 + n * 0.04 + rng() * 0.01, 0.62, 0.17 + n * 0.06 + rng() * 0.03));
+    grass.setColorAt(i, col.setHSL(C0.grass[0] + n * 0.04 + rng() * 0.01, C0.grass[1], C0.grass[2] + n * 0.06 + rng() * 0.03));
   });
   bodies.forEach((c, i) => {
     const top = c.h - 0.8, bot = c.bot; d.position.set(c.x, bot, c.z); d.scale.set(cell, Math.max(0.1, top - bot), cell); d.updateMatrix(); dirt.setMatrixAt(i, d.matrix);
@@ -75,19 +88,19 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
   grass.receiveShadow = dirt.receiveShadow = true; g.add(grass, dirt);
   g.userData.hAt = hAt;
   // water: a flat voxel sea with a lighter shore ring
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: '#3f9ad8', roughness: 0.35, metalness: 0.1 }));
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: C0.water, roughness: 0.35, metalness: 0.1, emissive: C0.water, emissiveIntensity: C0.waterEmis }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(cx, waterY + 0.5, cz); sea.receiveShadow = true; g.add(sea);
   // voxel clouds: clusters of white cubes
   const cl = []; for (let i = 0; i < 36; i++) { const a = rng() * 6.28, r = 60 + rng() * 520, bx = cx + Math.cos(a) * r, bz = cz + Math.sin(a) * r, by = track.minY + 10 + rng() * 150, k = 3 + Math.floor(rng() * 5); for (let j = 0; j < k; j++) cl.push([bx + (j - k / 2) * 11 + rng() * 6, by + rng() * 6, bz + (rng() - 0.5) * 16, 9 + rng() * 9]); }
-  const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.55, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95 }), cl.length);
+  const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.55, 1), new THREE.MeshBasicMaterial({ color: C0.cloud, transparent: true, opacity: 0.95 }), cl.length);
   cl.forEach((c, i) => { d.position.set(c[0], c[1], c[2]); d.scale.set(c[3] * 1.4, c[3], c[3]); d.updateMatrix(); clouds.setMatrixAt(i, d.matrix); });
   g.add(clouds);
   // props (async, from the .vox pack)
   loadData().then(() => {
-    const place = (ids, list, scale, yaw = true) => {
+    const place = (ids, list, scale, yaw = true, tint = null) => {
       const per = {}; list.forEach((s, i) => { const id = ids[i % ids.length]; (per[id] ||= []).push(s); });
       for (const [id, arr] of Object.entries(per)) {
-        const im = new THREE.InstancedMesh(voxGeo(id), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), arr.length);
+        const im = new THREE.InstancedMesh(voxGeo(id), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: tint || '#ffffff' }), arr.length);
         arr.forEach((s, i) => { const h = hAt(s.x, s.z); d.position.set(s.x, (h == null ? gy : h) - 0.3, s.z); d.rotation.set(0, yaw ? Math.floor(s.k3 * 4) * Math.PI / 2 : 0, 0); const k = scale * (0.85 + s.k * 0.35); d.scale.setScalar(k); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
         im.castShadow = true; im.receiveShadow = true; g.add(im);
       }
@@ -95,6 +108,12 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
     const on = (n, clear) => spots(track, rng, n, clear).filter((s) => hAt(s.x, s.z) != null);
     const vill = on(3, 30).map((s) => [s.x, s.z]);
     const around = (n, r, mn) => { const o = []; for (let i = 0; i < n; i++) { const v = vill[i % Math.max(1, vill.length)] || [cx, cz], a = rng() * 6.28, rr = mn + rng() * r; const s = { x: v[0] + Math.cos(a) * rr, z: v[1] + Math.sin(a) * rr, k: rng(), k2: rng(), k3: rng() }; if (hAt(s.x, s.z) != null) o.push(s); } return o; };
+    if (PC) {
+      place(PC.trees[0], on(PC.trees[1], 14), PC.trees[2], true, PC.trees[3]);
+      place(PC.small[0], on(PC.small[1], 12), PC.small[2], true, PC.small[3]);
+      place(PC.vill[0], around(PC.vill[1] * 2, 26, 6), PC.vill[2], true, PC.vill[3]);
+      return;
+    }
     place([332, 333, 334, 332, 333], on(110, 14), 0.62);
     place([358, 357], on(70, 12), 0.6);
     place([2, 3, 2, 3], around(16, 22, 6), 0.75);
