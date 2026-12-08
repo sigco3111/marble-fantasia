@@ -100,3 +100,5 @@ input::placeholder{color:#8a7350;letter-spacing:1px;font-size:14px}
 #anCv{width:100%;height:min(46dvh,300px);display:block;background:rgba(255,248,230,.5);border-radius:6px}
 #analysis{justify-content:center;align-items:center;background:rgba(8,6,12,.55)}
 #anTabs{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:4px 0}
+
+.rk .od{margin-left:auto;padding-left:8px;opacity:.8;font-size:.85em}

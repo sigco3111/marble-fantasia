@@ -357,11 +357,17 @@ function buildRankDom() {
   $('#progDots').innerHTML = sim.marbles.map((m, i) => `<b id="pd${i}" style="--c:${hue(i)}"></b>`).join('');
 }
 let rankT = 0;
+// reference-only live odds shown during the race (payout still uses the odds locked at betting)
+function calcLiveOdds() {
+  const fi = track.finishIdx, ex = sim.marbles.map((mm) => Math.exp(((mm.finishTime != null ? 1 : mm.progress / fi) * 9) + (mm.rating || 0) * 0.5)), sum = ex.reduce((a, b) => a + b, 0);
+  return ex.map((e) => Math.min(99, Math.max(1.1, 0.92 * sum / e)));
+}
 function updateRankDom() {
   const r = sim.ranking(), me = bet ? bet.id : -1;
+  const liveOdds = calcLiveOdds();
   const shown = r.slice(0, 5).map((m, k) => ({ m, k }));
   if (me >= 0 && !shown.find((x) => x.m.id === me)) shown.push({ m: sim.marbles[me], k: r.indexOf(sim.marbles[me]) });
-  $('#rank').innerHTML = shown.map(({ m, k }) => `<div class="rk ${m.id === me ? 'me' : ''}"><span class="n">${k + 1}</span><span class="d" style="--c:${hue(m.id)}"></span>${m.name}</div>`).join('');
+  $('#rank').innerHTML = shown.map(({ m, k }) => `<div class="rk ${m.id === me ? 'me' : ''}"><span class="n">${k + 1}</span><span class="d" style="--c:${hue(m.id)}"></span>${m.name}<span class="od">x${liveOdds[m.id].toFixed(1)}</span></div>`).join('');
   sim.marbles.forEach((m, i) => { const d = document.getElementById('pd' + i); if (d) d.style.left = Math.min(100, Math.max(0, (m.progress / track.finishIdx) * 100)) + '%'; });
 }
 // ---------- race recorder + analysis graph ----------
@@ -410,10 +416,12 @@ function showResult() {
   let line = '';
   if (bet.stake > 0) {
     if (win.id === me) { const pay = Math.round(bet.stake * bet.odds); S.coins += pay; line = `적중! +${pay}G (베팅 ${bet.stake})`; confetti(); }
+    if (win.id === me) { /* 3D burst at the finish */ }
     else line = `아쉬워요… -${bet.stake}G`;
   } else line = win.id === me ? '응원한 구슬이 우승했어요!' : `응원한 구슬은 ${myRank}위`;
   if (S.coins < 20) { S.coins += 300; line += '  (보급 +300G)'; }
   saveCoins();
+  { const fp = track.samples[track.finishIdx].p; confetti3D(fp); }
   $('#rTitle').textContent = `${win.name} 우승`;
   $('#rBet').textContent = line;
   $('#board').innerHTML = r.map((m, k) => `<div class="brow ${m.id === me ? 'me' : ''}"><span class="n">${k + 1}</span><span class="d" style="--c:${hue(m.id)}"></span><span class="nm">${m.name}${m.id === me ? ' (내 구슬)' : ''}</span><span class="t">${m.finishTime != null ? m.finishTime.toFixed(2) + 's' : '미완주'}</span></div>`).join('');
@@ -503,7 +511,23 @@ function initFx() {
   for (let i = 0; i < SPARKS; i++) sparkPos[i * 3 + 1] = -9999;
   trailT = 0;
 }
+let conf = null;
+function confetti3D(at) {
+  if (conf) { scene.remove(conf.p); conf.p.geometry.dispose(); }
+  const N = 260, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = new Float32Array(N * 3), cc = new THREE.Color();
+  for (let i = 0; i < N; i++) { pos[i * 3] = at[0] + (Math.random() - 0.5) * 8; pos[i * 3 + 1] = at[1] + 6 + Math.random() * 3; pos[i * 3 + 2] = at[2] + (Math.random() - 0.5) * 8; vel[i * 3] = (Math.random() - 0.5) * 6; vel[i * 3 + 1] = 4 + Math.random() * 8; vel[i * 3 + 2] = (Math.random() - 0.5) * 6; cc.setHSL(Math.random(), 0.9, 0.6); col.set([cc.r, cc.g, cc.b], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.55, vertexColors: true, map: fxSprite(), transparent: true, depthWrite: false, sizeAttenuation: true, alphaTest: 0.05 })); p.frustumCulled = false; scene.add(p);
+  conf = { p, pos, vel, t: 0 };
+}
+function updateConf(dt) {
+  if (!conf) return; conf.t += dt; const { pos, vel } = conf;
+  for (let i = 0; i < pos.length / 3; i++) { vel[i * 3 + 1] -= 9 * dt; vel[i * 3] *= 0.99; pos[i * 3] += vel[i * 3] * dt + Math.sin(conf.t * 3 + i) * 0.02; pos[i * 3 + 1] += Math.max(vel[i * 3 + 1], -3) * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt; }
+  conf.p.geometry.attributes.position.needsUpdate = true;
+  if (conf.t > 6) { scene.remove(conf.p); conf.p.geometry.dispose(); conf = null; }
+}
 function updateFx(dt, racing) {
+  updateConf(dt);
   if (!trail) return;
   const n = sim.marbles.length;
   if (racing) {
