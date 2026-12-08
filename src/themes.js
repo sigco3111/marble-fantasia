@@ -349,7 +349,20 @@ const dragon = {
 const pickBy = (arr, k) => arr[Math.floor(k * arr.length) % arr.length];
 function scaled(name, h, g) { const pr = PROPS[name]; if (!pr) return false; const c = pr.clone(true), k = h / pr.userData.h; c.scale.setScalar(k); c.position.y = -pr.userData.box.min.y * k; g.add(c); return true; }
 const _cb = castle.obstacle, _fb = forest.obstacle;
-castle.obstacle = function (kind, ob) { const g = _cb.call(this, kind, ob); if (kind === 'post') { const h = new THREE.Group(); if (scaled('statue_column', ob.height * 1.05, h)) { h.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return h; } } return g; };
+castle.obstacle = function (kind, ob) {
+  const g = _cb.call(this, kind, ob), sh = (o) => o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  if (kind === 'post') { const h = new THREE.Group(); if (scaled('statue_column', ob.height * 1.05, h)) { sh(h); return h; } }
+  // castle variety (visual only, physics unchanged): boulders and catapults as bumpers, a rolling log as the spinner bar
+  if (kind === 'bumper') { const v = ob.i % 3; if (v) { const h = new THREE.Group(); if (v === 1 ? scaled('rock_largeA', ob.height * 1.1, h) : scaled('siegeCatapult', ob.height * 1.7, h)) { sh(h); return h; } } }
+  if (kind === 'spinner' && ob.i % 2) {
+    const pr = PROPS.log_large; if (pr) {
+      const bar = new THREE.Group(), c = pr.clone(true), b = pr.userData.box, ex = b.max.x - b.min.x, ez = b.max.z - b.min.z, along = Math.max(ex, ez), k = ob.len / along;
+      c.scale.setScalar(k); const w = new THREE.Group(); w.add(c); c.position.set(-(b.min.x + b.max.x) / 2 * k, -(b.min.y + b.max.y) / 2 * k, -(b.min.z + b.max.z) / 2 * k); if (ez > ex) w.rotation.y = Math.PI / 2;
+      bar.add(w); const g2 = new THREE.Group(); g2.add(bar); g2.userData.bar = bar; sh(g2); return g2;
+    }
+  }
+  return g;
+};
 forest.obstacle = function (kind, ob) { const g = _fb.call(this, kind, ob); if (kind === 'bumper') { const h = new THREE.Group(); if (scaled('mushroom_redTall', ob.height * 1.5, h)) { h.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return h; } } if (kind === 'post') { const h = new THREE.Group(); if (scaled('log_large', ob.height * 1.0, h)) { h.children[0].rotation.x = Math.PI / 2; return g; } } return g; };
 
 let _grass;
