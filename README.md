@@ -24,3 +24,5 @@ npm run build
 
 ## 에셋과 크레딧
 자세한 목록은 [CREDITS.md](CREDITS.md) 참고. 대부분 CC0 에셋(Kenney, rubberduck, AntumDeluge, Poly Haven)이며 코드는 직접 작성했습니다. luxipux/advent-of-slop-06-goldbergs-toy-factory는 영감만 받았고 코드는 복사하지 않았습니다.
+
+- 배경: 기본은 복셀 디오라마. 주소에 `?bg=hdri` 를 붙이면 성 테마가 HDRI 하늘 배경으로 보입니다.
