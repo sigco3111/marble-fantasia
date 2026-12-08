@@ -1,0 +1,2 @@
+leafy_grass diffuse + normal (1K WebP) - Poly Haven (polyhaven.com), CC0 1.0.
+Taken from the user's asset catalog: sigco3111/assets-3d-lowpoly-2 (Timberfall environment PBR textures, release pack-timberfall-env-textures).
