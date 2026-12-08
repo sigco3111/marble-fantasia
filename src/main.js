@@ -336,12 +336,13 @@ function beginCountdown() {
   S.phase = 'countdown'; countT = 3.2; lastCount = 4; S.energy = 100; S.cheers = 3; S.shakeT = 0; $('.cheerTxt').textContent = '응원 3/3'; S.cam = 'mine';
   show('hud'); markCam(); buildRankDom(); $('#count').classList.remove('hidden');
 }
-function startRace() { recInit(); sim.openGate(); gateOpenT = 0; S.phase = 'race'; beep(990, 0.35, 'square', 0.08); $('#count').textContent = 'GO!'; setTimeout(() => $('#count').classList.add('hidden'), 700); }
+function startRace() { recInit(); lastLead = -1; lastFinal = false; leadT = 0; sim.openGate(); gateOpenT = 0; S.phase = 'race'; beep(990, 0.35, 'square', 0.08); $('#count').textContent = 'GO!'; setTimeout(() => $('#count').classList.add('hidden'), 700); }
 function doCheer() {
   if (S.phase !== 'race' || bet == null) return;
   if (S.cheers <= 0) { toast('응원 횟수를 모두 사용했어요'); return; }
   S.cheers--; $('.cheerTxt').textContent = '응원 ' + S.cheers + '/3'; $('#cheer').classList.toggle('off', S.cheers <= 0);
   $('#cheerBar').style.transform = `scaleX(${S.cheers / 3})`;
+  beep(392, 0.08, 'triangle', 0.07); setTimeout(() => beep(523, 0.08, 'triangle', 0.07), 70); setTimeout(() => beep(784, 0.16, 'triangle', 0.07), 140);
   S.shakeT = 0.3; sim.shake(0.07); // equal weak tremor for every marble + a short, small camera tremor
   beep(880 + Math.random() * 200, 0.08, 'triangle', 0.07);
   const btn = $('#cheer').getBoundingClientRect();
@@ -362,9 +363,16 @@ function calcLiveOdds() {
   const fi = track.finishIdx, ex = sim.marbles.map((mm) => Math.exp(((mm.finishTime != null ? 1 : mm.progress / fi) * 9) + (mm.rating || 0) * 0.5)), sum = ex.reduce((a, b) => a + b, 0);
   return ex.map((e) => Math.min(99, Math.max(1.1, 0.92 * sum / e)));
 }
+let lastLead = -1, lastFinal = false, leadT = 0;
+function commentary(r, fi) {
+  const lead = r[0]; leadT += 0.2;
+  if (lastLead !== -1 && lead.id !== lastLead && leadT > 2.5 && lead.finishTime == null) { leadT = 0; toast(`${lead.name} 선두 교체!`); beep(660, 0.08, 'triangle'); setTimeout(() => beep(880, 0.1, 'triangle'), 90); }
+  lastLead = lead.id;
+  if (!lastFinal && lead.progress > fi * 0.85 && lead.finishTime == null) { lastFinal = true; toast('결승선이 코앞이에요!'); beep(523, 0.1, 'square', 0.05); }
+}
 function updateRankDom() {
   const r = sim.ranking(), me = bet ? bet.id : -1;
-  const liveOdds = calcLiveOdds();
+  const liveOdds = calcLiveOdds(); commentary(r, track.finishIdx);
   const shown = r.slice(0, 5).map((m, k) => ({ m, k }));
   if (me >= 0 && !shown.find((x) => x.m.id === me)) shown.push({ m: sim.marbles[me], k: r.indexOf(sim.marbles[me]) });
   $('#rank').innerHTML = shown.map(({ m, k }) => `<div class="rk ${m.id === me ? 'me' : ''}"><span class="n">${k + 1}</span><span class="d" style="--c:${hue(m.id)}"></span>${m.name}<span class="od">x${liveOdds[m.id].toFixed(1)}</span></div>`).join('');
