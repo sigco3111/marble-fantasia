@@ -37,6 +37,7 @@ const S = {
   theme: THEME_ORDER.includes(params.get('theme')) ? params.get('theme') : store.get('mcr_theme', 'castle'),
   count: [8, 12, 16, 20].includes(+params.get('n')) ? +params.get('n') : +store.get('mcr_count', 8),
   quality: QKEYS.includes(store.get('mcr_q', '')) ? store.get('mcr_q') : (matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'),
+  bg: params.get('bg') === 'hdri' ? 'hdri' : 'vox',
   len: Math.max(0, Math.min(MAXLEN, Math.round(+params.get('len')) || 0)),
   coins: +store.get('mcr_coins', 1000),
   chosen: -1, stake: 0, cam: 'mine', energy: 100, cheers: 3, shakeT: 0, muted: store.get('mcr_muted', '0') === '1',
