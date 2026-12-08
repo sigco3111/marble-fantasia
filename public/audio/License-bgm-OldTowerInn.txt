@@ -1,0 +1,6 @@
+Asset: Medieval: The Old Tower Inn
+Source: https://opengameart.org/content/medieval-the-old-tower-inn
+Author: AntumDeluge
+License: CC0
+Retrieved: 2026-11-04 (mirror in sigco3111 game asset library)
+CC0: public domain dedication - redistribution allowed.
