@@ -205,7 +205,7 @@ const nz = (n) => Math.max(40, Math.round(42000 / (n * n)));
 
 const castle = {
   id: 'castle', emoji: '🏰', name: '왕국의 성', desc: '노을 지는 왕국과 성탑',
-  bg: ['#2a2a78', '#f6a86a'], fog: ['#8a6a9a', 70, 270],
+  bg: ['#2a2a78', '#f6a86a'], fog: ['#9a8a6e', 150, 820], sky: 'env/aarfontein_sunrise_1k.hdr',
   track: ['#cfc8bb', '#c6bfb2'], rim: ['#44444c', '#4c4c55'], lane: ['#d6cfc2', '#cdc6b9'], tex: 's178',
   hemi: ['#ffd9b0', '#4a3a6a', 1.0], sun: ['#ffc88a', 2.6],
   obstacle(kind, ob) {
@@ -351,16 +351,33 @@ const _cb = castle.obstacle, _fb = forest.obstacle;
 castle.obstacle = function (kind, ob) { const g = _cb.call(this, kind, ob); if (kind === 'post') { const h = new THREE.Group(); if (scaled('statue_column', ob.height * 1.05, h)) { h.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return h; } } return g; };
 forest.obstacle = function (kind, ob) { const g = _fb.call(this, kind, ob); if (kind === 'bumper') { const h = new THREE.Group(); if (scaled('mushroom_redTall', ob.height * 1.5, h)) { h.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return h; } } if (kind === 'post') { const h = new THREE.Group(); if (scaled('log_large', ob.height * 1.0, h)) { h.children[0].rotation.x = Math.PI / 2; return g; } } return g; };
 
+let _grass;
+function grassMat() {
+  if (!_grass) {
+    const L = new THREE.TextureLoader(), B = import.meta.env.BASE_URL;
+    const t = (f, srgb) => { const x = L.load(B + 'tex/' + f); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(320, 320); x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+    _grass = new THREE.MeshStandardMaterial({ map: t('leafy_grass_diff.webp', true), normalMap: t('leafy_grass_nor.webp', false), color: '#8fa866', roughness: 1 });
+  }
+  return _grass;
+}
 const castleBase = castle.decor, forestBase = forest.decor, dragonBase = dragon.decor, crystalBase = crystal.decor;
 castle.decor = function (track, rng, q) {
   const g = new THREE.Group(); const gy = track.minY - 34;
-  g.add(groundPlane(gy, new THREE.MeshStandardMaterial({ color: '#4f6b3a', roughness: 1 })));
+  { const gm = new THREE.Mesh(new THREE.PlaneGeometry(3200, 3200), grassMat()); gm.rotation.x = -Math.PI / 2; gm.position.y = gy; gm.receiveShadow = true; g.add(gm); }
+  // far mountain ring (Kenney Nature Kit cliffs/rocks, CC0) so the horizon is a landscape instead of an empty plane
+  { const b = bounds(track, 0), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, R = Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 150;
+    const ring = []; const N = 46; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + rng() * 0.12, r = R + rng() * 70; ring.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, k: rng(), k2: rng(), k3: rng() }); }
+    const mt = ['cliff_rock', 'rock_tallA', 'rock_tallC', 'rock_largeB'];
+    mt.forEach((n, i) => g.add(instProp(n, ring.filter((_, k) => k % mt.length === i), (s, d) => { d.position.set(s.x, gy - 4, s.z); d.scale.setScalar(26 + s.k * 40); d.rotation.y = s.k3 * 6; return s.k2 < 0.5 ? '#7d7690' : '#8f8277'; })));
+    const far = []; for (let i = 0; i < 7; i++) { const a = rng() * Math.PI * 2, r = R + 20 + rng() * 50; far.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, k: rng(), k2: rng(), k3: rng() }); }
+    far.forEach((s) => g.add(tower(s, gy, 1.5 + s.k * 0.8, 4 + Math.floor(s.k2 * 3), 'towerSquareTopRoofHigh')));
+  }
   const sp = spots(track, rng, Math.round(nz(q.cell) * 0.12) + 6, 20);
   sp.forEach((s) => { if (!s) return; const lv = 2 + Math.floor(s.k * 4), sc = 0.5 + s.k2 * 0.35; const t = tower(s, gy, sc, lv, s.k3 < 0.5 ? 'towerSquareTopRoofHigh' : 'towerSquareTopRoof'); g.add(t); });
   const walls = spots(track, rng, Math.round(nz(q.cell) * 0.2), 18);
   g.add(instProp('wall', walls, (s, d) => { d.position.set(s.x, gy, s.z); const k = 0.45 + s.k * 0.25; d.scale.setScalar(k); d.rotation.y = Math.floor(s.k2 * 4) * Math.PI / 2; }));
   const trees = spots(track, rng, nz(q.cell), 15);
-  for (const [i, n] of ['tree_oak', 'tree_detailed_dark', 'tree_fat'].entries()) g.add(instProp(n, trees.filter((_, k) => k % 3 === i), (s, d) => { d.position.set(s.x, gy, s.z); d.scale.setScalar(8 + s.k * 7); d.rotation.y = s.k3 * 6; }));
+  for (const [i, n] of ['tree_oak', 'tree_detailed_dark', 'tree_fat'].entries()) g.add(instProp(n, trees.filter((_, k) => k % 3 === i), (s, d) => { d.position.set(s.x, gy, s.z); d.scale.setScalar(8 + s.k * 7); d.rotation.y = s.k3 * 6; return s.k2 < 0.5 ? '#8fbf5a' : '#b9c46a'; }));
   g.add(instProp('cliff_rock', spots(track, rng, 30, 20), (s, d) => { d.position.set(s.x, gy - 2, s.z); d.scale.setScalar(16 + s.k * 14); d.rotation.y = s.k3 * 6; }));
   g.add(pillars(track, gy, mat('#cfc8bc', { roughness: 0.8 }), 12, 0.5));
   g.add(motes(track, rng, 240, '#ffe6a8', 0.5, 16));

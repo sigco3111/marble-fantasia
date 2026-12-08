@@ -36,7 +36,7 @@ const S = {
   count: [8, 12, 16, 20].includes(+params.get('n')) ? +params.get('n') : +store.get('mcr_count', 8),
   quality: QKEYS.includes(store.get('mcr_q', '')) ? store.get('mcr_q') : (matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'),
   coins: +store.get('mcr_coins', 1000),
-  chosen: -1, stake: 0, cam: 'mine', energy: 100, muted: store.get('mcr_muted', '0') === '1',
+  chosen: -1, stake: 0, cam: 'mine', energy: 100, cheers: 3, shakeT: 0, muted: store.get('mcr_muted', '0') === '1',
 };
 if (!THEME_ORDER.includes(S.theme)) S.theme = 'castle';
 if (!(S.coins >= 0)) S.coins = 1000;
@@ -175,11 +175,19 @@ function frameQuat(i) {
   const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(...s.r), new THREE.Vector3(...s.u), new THREE.Vector3(...s.t));
   return new THREE.Quaternion().setFromRotationMatrix(m);
 }
+const skyCache = {}; let skyIntensity = 0.38;
+async function loadSky(file) {
+  try {
+    if (!skyCache[file]) { const t = await new RGBELoader().loadAsync(import.meta.env.BASE_URL + file); t.mapping = THREE.EquirectangularReflectionMapping; skyCache[file] = t; }
+    if (THEMES[S.theme].sky === file) { scene.background = skyCache[file]; scene.backgroundIntensity = skyIntensity; }
+  } catch {}
+}
 function buildVisuals() {
   const th = THEMES[S.theme], q = QUALITY[S.quality];
   if (themeGroup) { scene.remove(themeGroup); dispose(themeGroup); }
   themeGroup = new THREE.Group(); spinnerViews = [];
   scene.background = gradientTex(th.bg[0], th.bg[1]);
+  if (th.sky) loadSky(th.sky);
   scene.fog = new THREE.Fog(th.fog[0], th.fog[1], th.fog[2]);
   hemi.color.set(th.hemi[0]); hemi.groundColor.set(th.hemi[1]); hemi.intensity = th.hemi[2];
   sun.color.set(th.sun[0]); sun.intensity = th.sun[1];
@@ -323,14 +331,16 @@ function beginCountdown() {
   const m = sim.marbles[S.chosen];
   bet = { id: S.chosen, stake: S.stake, odds: m.odds };
   if (bet.stake > 0) { S.coins -= bet.stake; saveCoins(); }
-  S.phase = 'countdown'; countT = 3.2; lastCount = 4; S.energy = 100; S.cam = 'mine';
+  S.phase = 'countdown'; countT = 3.2; lastCount = 4; S.energy = 100; S.cheers = 3; S.shakeT = 0; $('.cheerTxt').textContent = '응원 3/3'; S.cam = 'mine';
   show('hud'); markCam(); buildRankDom(); $('#count').classList.remove('hidden');
 }
 function startRace() { sim.openGate(); gateOpenT = 0; S.phase = 'race'; beep(990, 0.35, 'square', 0.08); $('#count').textContent = 'GO!'; setTimeout(() => $('#count').classList.add('hidden'), 700); }
 function doCheer() {
   if (S.phase !== 'race' || bet == null) return;
-  if (S.energy < 14) { toast('응원 에너지 충전 중…'); return; }
-  S.energy -= 14; sim.cheer(bet.id, 1);
+  if (S.cheers <= 0) { toast('응원 횟수를 모두 사용했어요'); return; }
+  S.cheers--; $('.cheerTxt').textContent = '응원 ' + S.cheers + '/3'; $('#cheer').classList.toggle('off', S.cheers <= 0);
+  $('#cheerBar').style.transform = `scaleX(${S.cheers / 3})`;
+  S.shakeT = 0.3; sim.shake(0.07); // equal weak tremor for every marble + a short, small camera tremor
   beep(880 + Math.random() * 200, 0.08, 'triangle', 0.07);
   const btn = $('#cheer').getBoundingClientRect();
   for (let i = 0; i < 3; i++) {
@@ -428,6 +438,8 @@ function updateCamera(dt) {
   const baseFov = innerWidth / innerHeight < 0.8 ? 74 : 60, tf = baseFov + Math.min(14, spd * 0.55);
   camera.fov += (tf - camera.fov) * (1 - Math.exp(-dt * 3)); camera.updateProjectionMatrix();
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if (S.shakeT > 0) { S.shakeT = Math.max(0, S.shakeT - dt); const a = 0.05 * (S.shakeT / 0.3), t = performance.now() * 0.05; camera.position.x += Math.sin(t * 1.7) * a; camera.position.y += Math.sin(t * 2.3) * a; camera.position.z += Math.cos(t * 1.3) * a; }
+  if (window.__dbgCam) { camera.position.set(...window.__dbgCam.p); camera.lookAt(...window.__dbgCam.l); }
   if (sun.castShadow) { sun.position.set(camLook.x + 30, camLook.y + 60, camLook.z + 20); sun.target.position.copy(camLook); }
 }
 
@@ -447,10 +459,7 @@ function frame(now) {
   }
   sim.step(dt);
   if (S.phase === 'race') {
-    S.energy = Math.min(100, S.energy + dt * 9);
     $('#timer').textContent = sim.time.toFixed(1);
-    $('#cheerBar').style.transform = `scaleX(${S.energy / 100})`;
-    $('#cheer').classList.toggle('off', S.energy < 14);
     rankT += dt; if (rankT > 0.2) { rankT = 0; updateRankDom(); }
     if (sim.done) showResult();
   }
