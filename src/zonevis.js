@@ -62,3 +62,13 @@ export function buildZoneViews(track, theme) {
   }
   return { group, spins, portals };
 }
+
+export const ZONE_INFO = [
+  ['boost', '앞으로 확 밀어 줘요'], ['mud', '속도가 줄어요'], ['oil', '살짝 빨라지고 잘 미끄러져요'], ['ice', '미끄러운 얼음 길, 조금 빨라져요'],
+  ['jump', '위로 튀어 올라요'], ['wind', '옆으로 밀려요 (화살표 방향)'], ['magnet', '파랑은 끌어당기고 빨강은 밀어내요'],
+  ['turntable', '돌아가는 판, 구슬이 휘감겨요'], ['teleport', '보라 링에 들어가면 앞쪽 청록 링으로 순간이동'], ['gate', '좁은 문, 두 기둥 사이로 지나가요'],
+];
+export function zoneIconUrl(kind, theme = 'castle', dir = 1) {
+  if (kind === 'gate') { const [c, g] = cv(); g.fillStyle = '#d9c7a0'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#7a5a30'; g.fillRect(14, 16, 26, 96); g.fillRect(88, 16, 26, 96); arrow(g, 64, 64, 0, '#7a5a30', 30, 8); return c.toDataURL(); }
+  const t = make(kind, theme, dir); return t.image.toDataURL();
+}

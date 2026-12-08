@@ -12,7 +12,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { VOX_CFG } from './voxdiorama.js';
 import { generateTrack, TRACK_W } from './track.js';
-import { buildZoneViews } from './zonevis.js';
+import { buildZoneViews, ZONE_INFO, ZONE_NAMES, zoneIconUrl } from './zonevis.js';
 import { createSim, MARBLE_R } from './sim.js';
 import { THEMES, THEME_ORDER, gradientTex } from './themes.js';
 import { loadAssets } from './assets.js';
@@ -40,7 +40,7 @@ const S = {
   count: [8, 12, 16, 20].includes(+params.get('n')) ? +params.get('n') : +store.get('mcr_count', 8),
   quality: QKEYS.includes(store.get('mcr_q', '')) ? store.get('mcr_q') : (matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'),
   bg: params.get('bg') === 'hdri' ? 'hdri' : 'vox',
-  len: Math.max(0, Math.min(MAXLEN, Math.round(+params.get('len')) || 0)),
+  len: Math.max(0, Math.min(MAXLEN, Math.round(+(params.get('len') ?? store.get('mcr_len', '0'))) || 0)),
   coins: +store.get('mcr_coins', 1000),
   chosen: -1, stake: 0, cam: 'mine', energy: 100, cheers: 3, shakeT: 0, muted: store.get('mcr_muted', '0') === '1',
 };
@@ -278,7 +278,7 @@ function chips(el, items, cur, fn) {
   el.onclick = (e) => { const b = e.target.closest('.chip'); if (b) fn(b.dataset.k); };
 }
 function estTime(L) { const s = Math.round((L || 315) / 6.6); return s < 90 ? `약 ${s}초` : `약 ${Math.round(s / 60)}분`; }
-function renderLen() { const lc = $('#lenChips'); if (lc && !lc.dataset.b) { lc.dataset.b = 1; chips(lc, [{ key: 0, label: '기본' }, { key: 1000, label: '1000m' }, { key: 3000, label: '3000m' }, { key: 10000, label: '10000m' }], S.len >= MINLEN ? S.len : 0, (k) => { S.len = k; $('#lenIn').value = k || ''; renderLen(); }); }
+function renderLen() { store.set('mcr_len', String(S.len >= MINLEN ? S.len : 0)); const lc = $('#lenChips'); if (lc && !lc.dataset.b) { lc.dataset.b = 1; chips(lc, [{ key: 0, label: '기본' }, { key: 1000, label: '1000m' }, { key: 3000, label: '3000m' }, { key: 10000, label: '10000m' }], S.len >= MINLEN ? S.len : 0, (k) => { S.len = k; $('#lenIn').value = k || ''; renderLen(); }); }
   if (lc) [...lc.children].forEach((b, i) => b.classList.toggle('on', [0, 1000, 3000, 10000][i] === (S.len >= MINLEN ? S.len : 0)));
   const e = $('#lenNote'); if (e) e.textContent = (S.len >= MINLEN ? `${S.len}m` : '기본 약 270~360m') + ' · 예상 ' + estTime(S.len >= MINLEN ? S.len : 315); }
 $('#lenIn').oninput = (e) => { const v = Math.round(+e.target.value); S.len = v >= MINLEN ? Math.min(MAXLEN, v) : 0; renderLen(); };
@@ -311,6 +311,11 @@ $('#stakes').onclick = (e) => {
 };
 $('#camRow').onclick = (e) => { const b = e.target.closest('[data-cam]'); if (b) { S.cam = b.dataset.cam; markCam(); } };
 function markCam() { document.querySelectorAll('#camRow .ibtn').forEach((b) => b.classList.toggle('on', b.dataset.cam === S.cam)); }
+function openGuide() {
+  const l = $('#gList'); if (!l.dataset.b) { l.dataset.b = 1; l.innerHTML = ZONE_INFO.map(([k, d]) => `<div class="g"><img src="${zoneIconUrl(k, S.theme, k === 'magnet' ? 1 : 1)}" alt=""><div><b>${ZONE_NAMES[k]}</b>${d}</div></div>`).join(''); }
+  $('#guide').classList.remove('hidden'); store.set('mcr_guide', '1');
+}
+$('#guide').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target.id === 'guide') $('#guide').classList.add('hidden'); });
 function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? "&len=" + S.len : ""}&go=1`; }
 async function share() {
   const url = shareUrl(), text = `마블 시티 러시 시드 ${S.seed}`;
@@ -327,8 +332,9 @@ const acts = {
     const typed = normalizeSeed($('#seed').value);
     S.seed = typed || randomSeed(); $('#seed').value = S.seed;
     S.chosen = -1; S.stake = 0;
-    buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; flyInit = false; beep(600, 0.08, 'triangle');
+    buildWorld(); setUrl(); renderBet(); show('bet'); S.phase = 'bet'; flyT = 0; flyInit = false; beep(600, 0.08, 'triangle'); if (store.get('mcr_guide', '') !== '1') setTimeout(openGuide, 600);
   },
+  guide() { openGuide(); },
   toMenu() { S.phase = 'menu'; show('menu'); renderMenu(); },
   theme() { const k = THEME_ORDER[(THEME_ORDER.indexOf(S.theme) + 1) % THEME_ORDER.length]; S.theme = k; store.set('mcr_theme', k); buildWorld(); setUrl(); toast(THEMES[k].name); },
   share,

@@ -97,10 +97,14 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
   const clouds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.55, 1), new THREE.MeshBasicMaterial({ color: C0.cloud, transparent: true, opacity: 0.95 }), cl.length);
   cl.forEach((c, i) => { d.position.set(c[0], c[1], c[2]); d.scale.set(c[3] * 1.4, c[3], c[3]); d.updateMatrix(); clouds.setMatrixAt(i, d.matrix); });
   g.add(clouds);
+  // spatial grid of track samples: props must never reach up into or beside the track
+  const GC = 24, grid = new Map();
+  for (let i = 0; i < track.n; i += 2) { const p = track.samples[i].p, k = Math.floor(p[0] / GC) + ',' + Math.floor(p[2] / GC); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+  const blocks = (x, y0, y1, z, rad) => { const r = Math.ceil(rad / GC); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const l = grid.get((Math.floor(x / GC) + a) + ',' + (Math.floor(z / GC) + b)); if (!l) continue; for (const p of l) { if ((p[0] - x) ** 2 + (p[2] - z) ** 2 < rad * rad && p[1] + 3 > y0 - 6 && p[1] - 8 < y1) return true; } } return false; };
   // props (async, from the .vox pack)
   loadData().then(() => {
     const place = (ids, list, scale, yaw = true, tint = null) => {
-      const per = {}; list.forEach((s, i) => { const id = ids[i % ids.length]; (per[id] ||= []).push(s); });
+      const per = {}; list.forEach((s, i) => { const id = ids[i % ids.length]; const gg = voxGeo(id); if (!gg.boundingBox) gg.computeBoundingBox(); const bb = gg.boundingBox, k = scale * (0.85 + s.k * 0.35), hh = (hAt(s.x, s.z) ?? gy) - 0.3; if (blocks(s.x, hh, hh + bb.max.y * k, s.z, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * k * 0.6 + 6)) return; (per[id] ||= []).push(s); });
       for (const [id, arr] of Object.entries(per)) {
         const im = new THREE.InstancedMesh(voxGeo(id), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: tint || '#ffffff' }), arr.length);
         arr.forEach((s, i) => { const h = hAt(s.x, s.z); d.position.set(s.x, (h == null ? gy : h) - 0.3, s.z); d.rotation.set(0, yaw ? Math.floor(s.k3 * 4) * Math.PI / 2 : 0, 0); const k = scale * (0.85 + s.k * 0.35); d.scale.setScalar(k); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
@@ -122,7 +126,6 @@ export function buildVoxDiorama(track, rng, b, spots, opts = {}) {
     place([177, 253, 255, 217, 207], around(9, 26, 8), 0.75);
     place([283, 285, 259], around(24, 28, 4), 0.5);
     place([153], around(6, 18, 6), 0.8);
-    place([10, 11], on(6, 10).map((s) => ({ ...s, x: cx + (s.x - cx) * 1.5, z: cz + (s.z - cz) * 1.5 })), 0.9);
-  });
+      });
   return g;
 }
