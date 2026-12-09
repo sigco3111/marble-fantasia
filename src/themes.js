@@ -353,7 +353,7 @@ castle.obstacle = function (kind, ob) {
   const g = _cb.call(this, kind, ob), sh = (o) => o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
   if (kind === 'post') { const h = new THREE.Group(); if (scaled('statue_column', ob.height * 1.05, h)) { sh(h); return h; } }
   // castle variety (visual only, physics unchanged): boulders and catapults as bumpers, a rolling log as the spinner bar
-  if (kind === 'bumper') { const v = ob.i % 3; if (v) { const h = new THREE.Group(); if (v === 1 ? scaled('rock_largeA', ob.height * 1.1, h) : scaled('siegeCatapult', ob.height * 1.7, h)) { sh(h); return h; } } }
+  if (kind === 'bumper' && ob.i % 2) { const h = new THREE.Group(); if (scaled('siegeCatapult', ob.height * 1.7, h)) { sh(h); return h; } } // no boulders: they read as floating land chunks
   if (kind === 'spinner' && ob.i % 2) {
     const pr = PROPS.log_large; if (pr) {
       const bar = new THREE.Group(), c = pr.clone(true), b = pr.userData.box, ex = b.max.x - b.min.x, ez = b.max.z - b.min.z, along = Math.max(ex, ez), k = ob.len / along;

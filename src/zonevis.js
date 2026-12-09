@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TRACK_W, profileY } from './track.js';
 
-const MUD = { castle: '#6b4a2b', forest: '#55662c', crystal: '#4a3f7a', dragon: '#4a2a22' };
+const MUD = { castle: '#3e2c1d', forest: '#55662c', crystal: '#4a3f7a', dragon: '#4a2a22' };
 const OIL = { castle: '#2a1a40', forest: '#2a1a40', crystal: '#1a1a50', dragon: '#2a0f18' };
 export const ZONE_NAMES = { boost: '부스터', mud: '진흙', oil: '기름', ice: '얼음', jump: '점프대', wind: '바람', magnet: '자석', turntable: '회전 원판', teleport: '텔레포트', gate: '좁은 문' };
 const cache = {};
