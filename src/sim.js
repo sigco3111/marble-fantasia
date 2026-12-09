@@ -190,7 +190,8 @@ export function createSim(RAPIER, track, { count = 8, seed = 'X', destructible =
         d.alive = false; d.part.dead = true;
         if (d.col) world.removeCollider(d.col, true); else { d.body.setEnabled(false); d.sp.dead = true; }
         sim.broken = (sim.broken || 0) + 1; m.smashed = (m.smashed || 0) + 1;
-        emit({ t: 'break', k: d.k, pos: [ob.pos[0] + S[ob.i].u[0] * ob.height * 0.5, ob.pos[1] + S[ob.i].u[1] * ob.height * 0.5, ob.pos[2] + S[ob.i].u[2] * ob.height * 0.5], dir, kind: ob.kind, by: m.id });
+        const hh = ob.kind === 'spinner' ? 0 : ob.height * 0.5, bp = ob.kind === 'spinner' ? [d.sp.pos.x, d.sp.pos.y, d.sp.pos.z] : [ob.pos[0] + S[ob.i].u[0] * hh, ob.pos[1] + S[ob.i].u[1] * hh, ob.pos[2] + S[ob.i].u[2] * hh];
+        emit({ t: 'break', k: d.k, pos: bp, dir, kind: ob.kind, by: m.id });
       }
     }
   }

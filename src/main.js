@@ -554,10 +554,10 @@ function drainBreaks(dt) {
     const cp = camera.position;
     for (const e of ev.splice(0)) {
       const g = obViews[e.k], dx = e.pos[0] - cp.x, dy = e.pos[1] - cp.y, dz = e.pos[2] - cp.z, d2 = dx * dx + dy * dy + dz * dz;
-      if (!g || d2 > 90 * 90) { if (e.t === 'break' && g) g.visible = false; continue; }
+      if (!g || !(d2 < 170 * 170)) { if (e.t === 'break' && g) g.visible = false; continue; }
       const near = d2 < 55 * 55;
       if (e.t === 'hit') { obHurt(g, e.f); brkFx.hit(e.pos, e.dir, e.pw, obColors(g)[0], near); }
-      else { window.__lastBreak = e.pos; window.__lastK = e.k; window.__nBreak = (window.__nBreak || 0) + 1; g.visible = false; brkFx.smash(e.pos, e.dir, e.kind, obColors(g), near); if (d2 < 45 * 45) { S.shakeT = Math.max(S.shakeT, 0.22); } }
+      else { window.__lastBreak = e.pos; window.__lastK = e.k; window.__lastKind = e.kind; window.__nBreak = (window.__nBreak || 0) + 1; g.visible = false; brkFx.smash(e.pos, e.dir, e.kind, obColors(g), near); if (d2 < 45 * 45) { S.shakeT = Math.max(S.shakeT, 0.22); } }
     }
   }
   for (const g of obViews) if (g && g.userData.pulse > 0) { g.userData.pulse = Math.max(0, g.userData.pulse - dt); const k = 1 + Math.sin(g.userData.pulse / 0.22 * Math.PI) * 0.14; g.scale.set(k, 1 / k * 0.5 + 0.5, k); }
