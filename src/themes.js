@@ -354,7 +354,7 @@ castle.obstacle = function (kind, ob) {
   if (kind === 'post') { const h = new THREE.Group(); if (scaled('statue_column', ob.height * 1.05, h)) { sh(h); return h; } }
   // castle variety (visual only, physics unchanged): boulders and catapults as bumpers, a rolling log as the spinner bar
   if (kind === 'bumper' && ob.i % 2) { const h = new THREE.Group(); if (scaled('siegeCatapult', ob.height * 1.7, h)) { sh(h); return h; } } // no boulders: they read as floating land chunks
-  if (kind === 'spinner' && ob.i % 2) {
+  if (kind === 'spinner' && false) { // log bar disabled: peach block read as a land chunk
     const pr = PROPS.log_large; if (pr) {
       const bar = new THREE.Group(), c = pr.clone(true), b = pr.userData.box, ex = b.max.x - b.min.x, ez = b.max.z - b.min.z, along = Math.max(ex, ez), k = ob.len / along;
       c.scale.setScalar(k); const w = new THREE.Group(); w.add(c); c.position.set(-(b.min.x + b.max.x) / 2 * k, -(b.min.y + b.max.y) / 2 * k, -(b.min.z + b.max.z) / 2 * k); if (ez > ex) w.rotation.y = Math.PI / 2;
