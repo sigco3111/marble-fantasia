@@ -18,6 +18,7 @@ import { THEMES, THEME_ORDER, gradientTex } from './themes.js';
 import { loadAssets } from './assets.js';
 import { randomSeed, normalizeSeed } from './rng.js';
 import { hashSeed, mulberry32 } from './rng.js';
+import { createBreakFx } from './breakfx.js';
 
 const $ = (s) => document.querySelector(s);
 const QUALITY = {
@@ -41,6 +42,7 @@ const S = {
   quality: QKEYS.includes(store.get('mcr_q', '')) ? store.get('mcr_q') : (matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'),
   bg: params.get('bg') === 'hdri' ? 'hdri' : 'vox',
   len: Math.max(0, Math.min(MAXLEN, Math.round(+(params.get('len') ?? store.get('mcr_len', '0'))) || 0)),
+  brk: (params.get('brk') ?? store.get('mcr_brk', '1')) !== '0',
   coins: +store.get('mcr_coins', 1000),
   chosen: -1, stake: 0, cam: 'mine', energy: 100, cheers: 3, shakeT: 0, muted: store.get('mcr_muted', '0') === '1',
 };
@@ -127,7 +129,7 @@ function toggleSound() {
 document.addEventListener('pointerdown', () => startMusic(), { once: true });
 
 // ---------- world ----------
-let track, sim, marbleGroup, themeGroup, marbleMeshes = [], spinnerViews = [], gateGroup, trackMesh, trackGeo;
+let brkFx, obViews = [], track, sim, marbleGroup, themeGroup, marbleMeshes = [], spinnerViews = [], gateGroup, trackMesh, trackGeo;
 const marbleGeo = new THREE.SphereGeometry(MARBLE_R, 28, 18);
 const GEMS = [
   ['#9b1c2a', 0.18, 0.1], ['#1f5fae', 0.16, 0.1], ['#1f7a4a', 0.2, 0.1], ['#c9a13a', 0.22, 0.9], ['#7a3fa0', 0.18, 0.1],
@@ -166,7 +168,8 @@ function buildWorld() {
   if (sim) { sim.world.free(); }
   if (marbleGroup) { scene.remove(marbleGroup); dispose(marbleGroup); }
   track = generateTrack(S.seed, S.len >= MINLEN ? S.len : 0, S.theme);
-  sim = createSim(RAPIER, track, { count: S.count, seed: S.seed });
+  sim = createSim(RAPIER, track, { count: S.count, seed: S.seed, destructible: S.brk });
+  if (!brkFx) brkFx = createBreakFx(scene, BASE, () => S.muted); brkFx.clear();
   marbleGroup = new THREE.Group(); marbleMeshes = [];
   sim.marbles.forEach((m, i) => {
     const mesh = new THREE.Mesh(marbleGeo, new THREE.MeshPhysicalMaterial({ map: marbleTex(i, i + 1), roughness: GEMS[i % GEMS.length][1], metalness: GEMS[i % GEMS.length][2], clearcoat: GEMS[i % GEMS.length][2] > 0.5 ? 0.2 : 0.9, clearcoatRoughness: 0.12, envMapIntensity: 1.2 }));
@@ -191,7 +194,7 @@ async function loadSky(file) {
 function buildVisuals() {
   const th = THEMES[S.theme], q = QUALITY[S.quality];
   if (themeGroup) { scene.remove(themeGroup); dispose(themeGroup); }
-  themeGroup = new THREE.Group(); spinnerViews = [];
+  themeGroup = new THREE.Group(); spinnerViews = []; obViews = [];
   const vox = !!th.decorVox && S.bg !== 'hdri';
   const VC = VOX_CFG[th.id] || VOX_CFG.castle;
   scene.background = vox ? gradientTex(VC.sky[0], VC.sky[1]) : gradientTex(th.bg[0], th.bg[1]);
@@ -234,8 +237,8 @@ function buildVisuals() {
     tube.castShadow = true; themeGroup.add(tube);
   }
   // obstacles
-  track.obstacles.forEach((ob) => {
-    const g = th.obstacle(ob.kind, ob);
+  track.obstacles.forEach((ob, oi) => {
+    const g = th.obstacle(ob.kind, ob); obViews[oi] = g;
     g.position.set(...ob.pos); g.quaternion.copy(frameQuat(ob.i));
     g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     if (ob.kind === 'spinner') {
@@ -287,11 +290,12 @@ function renderMenu() {
   renderLen();
   chips($('#themeChips'), THEME_ORDER.map((k) => ({ key: k, label: `${THEMES[k].name}<small>${THEMES[k].desc}</small>` })), S.theme, (k) => { S.theme = k; store.set('mcr_theme', k); buildVisuals(); renderMenu(); });
   chips($('#countChips'), [8, 12, 16, 20].map((n) => ({ key: n, label: n + '마리' })), S.count, (k) => { S.count = +k; store.set('mcr_count', k); renderMenu(); });
+  chips($('#brkChips'), [{ key: 1, label: '켜기<small>부딪치면 부서져요</small>' }, { key: 0, label: '끄기' }], S.brk ? 1 : 0, (k) => { S.brk = +k === 1; store.set('mcr_brk', S.brk ? '1' : '0'); renderMenu(); });
   chips($('#qualChips'), QKEYS.map((k) => ({ key: k, label: QUALITY[k].name })), S.quality, (k) => setQuality(k));
 }
 function setQuality(k) { S.quality = k; store.set('mcr_q', k); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[k].pr)); renderer.shadowMap.enabled = QUALITY[k].shadow; setupComposer(); resize(true); if (themeGroup) buildVisuals(); renderMenu(); }
 function renderBet() {
-  $('#seedTag').innerHTML = `시드 ${S.seed} · ${S.len >= MINLEN ? S.len + 'm' : '기본 길이'}<small>눌러서 시드·길이 바꾸기</small>`;
+  $('#seedTag').innerHTML = `시드 ${S.seed} · ${S.len >= MINLEN ? S.len + 'm' : '기본 길이'}${S.brk ? '' : ' · 파괴 끔'}<small>눌러서 시드·길이 바꾸기</small>`;
   $('#cards').innerHTML = sim.marbles.map((m, i) => `<div class="card ${S.chosen === i ? 'on' : ''}" data-i="${i}"><div class="dot" style="--c:${hue(i)}">${i + 1}</div><span class="nm">${m.name}</span><em>x${m.odds.toFixed(1)}</em></div>`).join('');
   const sts = STAKES.filter((s) => s <= S.coins || s === -1 || s === 0);
   if (S.stake > S.coins) S.stake = 0;
@@ -316,13 +320,13 @@ function openGuide() {
   $('#guide').classList.remove('hidden'); store.set('mcr_guide', '1');
 }
 $('#guide').addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target.id === 'guide') $('#guide').classList.add('hidden'); });
-function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? "&len=" + S.len : ""}&go=1`; }
+function shareUrl() { return `${location.origin}${location.pathname}?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? "&len=" + S.len : ""}${S.brk ? '' : '&brk=0'}&go=1`; }
 async function share() {
   const url = shareUrl(), text = `마블 시티 러시 시드 ${S.seed}`;
   try { if (navigator.share) { await navigator.share({ title: '마블 시티 러시', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); } catch { prompt('링크', url); }
 }
-function setUrl() { try { history.replaceState(null, '', `?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? '&len=' + S.len : ''}`); } catch {} }
+function setUrl() { try { history.replaceState(null, '', `?seed=${encodeURIComponent(S.seed)}&theme=${S.theme}&n=${S.count}${S.len >= MINLEN ? '&len=' + S.len : ''}${S.brk ? '' : '&brk=0'}`); } catch {} }
 
 const acts = {
   analysis() { openAnalysis(); },
@@ -535,6 +539,30 @@ function updateCamera(dt) {
 let fxTex; const TRAIL = 20, SPARKS = 160;
 let trail, trailPos, trailCol, trailT = 0, trailBase = [], spark, sparkPos, sparkVel, sparkLife, sparkN = 0, prevSpd = [];
 function fxSprite() { if (fxTex) return fxTex; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.4, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); fxTex = new THREE.CanvasTexture(c); return fxTex; }
+// ---------- smashable structures: visuals and sound from sim events ----------
+const obCol = new WeakMap();
+function obColors(g) { let c = obCol.get(g); if (c) return c; c = []; g.traverse((o) => { if (o.isMesh && o.material && o.material.color && c.length < 4) c.push(o.material.color.clone()); }); if (!c.length) c.push(new THREE.Color(0x8a8a90)); obCol.set(g, c); return c; }
+function obHurt(g, f) {
+  const each = (fn) => g.traverse((o) => { if (o.isMesh && o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m, i) => fn(o, m, i)); });
+  if (!g.userData.own) { g.userData.own = 1; g.traverse((o) => { if (o.isMesh && o.material) { o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); } }); each((o, m) => { m.userData.c0 = m.color ? m.color.clone() : null; }); }
+  each((o, m) => { if (m.userData.c0) { m.color.copy(m.userData.c0).multiplyScalar(0.5 + 0.5 * f); if (m.emissive) m.emissive.setRGB(0.55 * (1 - f), 0.12 * (1 - f), 0); } });
+  g.userData.pulse = 0.22;
+}
+function drainBreaks(dt) {
+  if (!brkFx) return;
+  const ev = sim.events; if (ev && ev.length) {
+    const cp = camera.position;
+    for (const e of ev.splice(0)) {
+      const g = obViews[e.k], dx = e.pos[0] - cp.x, dy = e.pos[1] - cp.y, dz = e.pos[2] - cp.z, d2 = dx * dx + dy * dy + dz * dz;
+      if (!g || d2 > 90 * 90) { if (e.t === 'break' && g) g.visible = false; continue; }
+      const near = d2 < 55 * 55;
+      if (e.t === 'hit') { obHurt(g, e.f); brkFx.hit(e.pos, e.dir, e.pw, obColors(g)[0], near); }
+      else { window.__lastBreak = e.pos; window.__lastK = e.k; window.__nBreak = (window.__nBreak || 0) + 1; g.visible = false; brkFx.smash(e.pos, e.dir, e.kind, obColors(g), near); if (d2 < 45 * 45) { S.shakeT = Math.max(S.shakeT, 0.22); } }
+    }
+  }
+  for (const g of obViews) if (g && g.userData.pulse > 0) { g.userData.pulse = Math.max(0, g.userData.pulse - dt); const k = 1 + Math.sin(g.userData.pulse / 0.22 * Math.PI) * 0.14; g.scale.set(k, 1 / k * 0.5 + 0.5, k); }
+  brkFx.update(dt);
+}
 function initFx() {
   if (trail) { scene.remove(trail, spark); trail.geometry.dispose(); spark.geometry.dispose(); }
   const n = sim.marbles.length;
@@ -610,6 +638,7 @@ function frame(now) {
     if (countT <= 0.2) startRace();
   }
   sim.step(dt);
+  drainBreaks(dt);
   if (S.phase === 'race') {
     recStep(dt);
     $('#timer').textContent = sim.time.toFixed(1);
@@ -621,7 +650,7 @@ function frame(now) {
   // sync meshes
   sim.marbles.forEach((m, i) => { const t = m.body.translation(), q = m.body.rotation(); marbleMeshes[i].position.set(t.x, t.y, t.z); marbleMeshes[i].quaternion.set(q.x, q.y, q.z, q.w); });
   for (const zs of zoneSpins) zs.t.rotation = (performance.now() * 0.0012 * zs.dir) % 6.2832;
-  sim.spinners.forEach((sp, i) => { const v = spinnerViews[i]; if (v) v.bar.rotation.y = sp.angle; });
+  sim.spinners.forEach((sp, i) => { const v = spinnerViews[i]; if (v && !sp.dead) v.bar.rotation.y = sp.angle; });
   updateCamera(dt);
   updateFx(dt, S.phase === 'race');
   // chosen marble marker
