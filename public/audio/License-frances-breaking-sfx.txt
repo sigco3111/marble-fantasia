@@ -1,0 +1,6 @@
+Asset: 75 CC0 breaking / falling / hit sfx
+Source: https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+Author: frances
+License: CC0
+Retrieved: 2026-11-04 (mirror in sigco3111 game asset library)
+CC0: public domain dedication - redistribution allowed.

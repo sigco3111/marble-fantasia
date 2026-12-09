@@ -1,0 +1,6 @@
+Asset: Chunky Explosion
+Source: https://opengameart.org/content/chunky-explosion
+Author: looneybits
+License: CC0
+Retrieved: 2026-11-05 (mirror in sigco3111 game asset library)
+CC0: public domain dedication - redistribution allowed.
