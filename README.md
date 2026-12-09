@@ -4,9 +4,9 @@
 
 플레이: https://sigco3111.github.io/marble-fantasia/
 
-| 메뉴 | 구슬 선택 | 레이스(성) | 레이스(용의 동굴) | 특수 구간 안내 |
-|---|---|---|---|---|
-| ![menu](docs/menu.png) | ![bet](docs/bet.png) | ![castle](docs/race-castle.png) | ![dragon](docs/race-dragon.png) | ![guide](docs/guide.png) |
+| 메뉴 | 구슬 선택 | 레이스(성) | 레이스(용의 동굴) | 특수 구간 안내 | 구조물 파괴 |
+|---|---|---|---|---|---|
+| ![menu](docs/menu.png) | ![bet](docs/bet.png) | ![castle](docs/race-castle.png) | ![dragon](docs/race-dragon.png) | ![guide](docs/guide.png) | ![smash](docs/smash.png) |
 
 ## 특징
 - 시드 기반 절차 생성 트랙. 같은 시드, 같은 길이, 같은 테마는 항상 같은 트랙과 같은 결과입니다. 시드를 비우면 랜덤 시드를 만들어 보여 줍니다.
